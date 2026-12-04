@@ -219,6 +219,17 @@ const CASES = {
       }
       expect(`${key} refuses 2026-5`, meta.validate('2026-5') === true, false)
     }
+    // F66: a file using TEESimulator's `today` is read, passes the form and is written back
+    put('/data/adb/tricky_store/target.txt', 'com.example.one\n')
+    put(SP, 'today\n')
+    const c = new ConfigLegacy()
+    await c.read()
+    const policy = c.get('default_policy')
+    expect('read', policy, { os_patch: 'today', boot_patch: 'today', vendor_patch: 'today' })
+    for (const [key, v] of Object.entries(policy)) expect(`${key} valid`, c.policySchema.getField(key).validate(v), true)
+    c.set('default_policy', { ...policy, vendor_patch: '2026-05-05' })
+    await c.write()
+    expect('security_patch.txt', get(SP), 'system=today\nboot=today\nvendor=2026-05-05\n')
   },
 
   // F51: a deleted or renamed default profile is not recreated by a save; it comes back only for an app in no profile

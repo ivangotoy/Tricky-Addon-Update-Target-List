@@ -15,9 +15,10 @@ function parseTarget(raw: string): string[] {
 }
 
 // security_patch.txt values the TrickyStore readers accept: YYYYMM, YYYYMMDD or YYYY-MM-DD (YYYY/MM/DD placeholders,
-// any case), prop, no, device_default; validators that only allowed digits refused saving files using the others
-const PATCH_VALUE = /^(?:prop|no|device_default|(?:\d{4}|yyyy)-?(?:\d{2}|mm)(?:-?(?:\d{2}|dd))?)$/i
-const PATCH_VALUE_HINT = 'YYYYMM[DD] | YYYY-MM-DD | prop | no | device_default'
+// any case), prop, no, device_default, today (TEESimulator before 4.0); validators that only allowed digits refused
+// saving files using the others
+const PATCH_VALUE = /^(?:prop|no|device_default|today|(?:\d{4}|yyyy)-?(?:\d{2}|mm)(?:-?(?:\d{2}|dd))?)$/i
+const PATCH_VALUE_HINT = 'YYYYMM[DD] | YYYY-MM-DD | prop | no | device_default | today'
 
 function stripDay(value: string): string {
   return /^\d{8}$/.test(value) ? value.slice(0, 6) : value

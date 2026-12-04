@@ -496,7 +496,7 @@ check "main_menu.ts keeps one open flag per submenu" sh -c '
 # placeholders, device_default): with isValid() enforced, the digits-only checks refused saving such files
 LEG="$SRC/conifg/official/config_legacy.ts"
 check "config_legacy.ts patch fields use the documented security_patch.txt grammar" sh -c '
-    grep -qF "const PATCH_VALUE = /^(?:prop|no|device_default|(?:\\d{4}|yyyy)-?(?:\\d{2}|mm)(?:-?(?:\\d{2}|dd))?)\$/i" "$1" &&
+    grep -qF "const PATCH_VALUE = /^(?:prop|no|device_default|today|(?:\\d{4}|yyyy)-?(?:\\d{2}|mm)(?:-?(?:\\d{2}|dd))?)\$/i" "$1" &&
     [ "$(grep -c "validate: (v) => !v || PATCH_VALUE.test(v) || PATCH_VALUE_HINT," "$1")" = 3 ]' sh "$LEG"
 # backend choice: a TrickyStore build matching the fork pattern upstream used never gets config.ini (target.txt +
 # security_patch.txt stay live even next to a stale config.ini); other builds: versionCode >= 246 -> config.ini.
@@ -530,7 +530,7 @@ if have node; then
     wn tees-new-profile "TEESimulator: a new profile does not copy applyProperties/autoIncludeNewApps (F65)"
     wn legacy-blocks "config_legacy.ts: security_patch.txt [package] blocks kept on a default-policy save (F55)"
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
-    wn legacy-grammar "config_legacy.ts: patch fields accept the documented values, 14 characters (F53/F56)"
+    wn legacy-grammar "config_legacy.ts: patch fields accept the documented values and today, 14 characters (F53/F56/F66)"
     wn tees-default "TEESimulator: no default profile recreated by a save, only for an app in no profile (F51)"
     wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
