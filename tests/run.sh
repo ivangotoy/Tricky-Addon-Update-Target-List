@@ -309,6 +309,23 @@ check "action.sh no WebUI app: opens the KSUWebUIStandalone releases page" \
     grep -qF 'am start -a android.intent.action.VIEW -d https://github.com/KOWX712/KsuWebUIStandalone/releases' "$LOG"
 check "action.sh no WebUI app: no download, no pm install" [ "$(grep -c '^curl\|^wget\|^busybox wget\|^pm install' "$LOG")" = 0 ]
 
+# action.sh (Magisk) with WebUI X only: the activity it has is started, with the module id extra it reads
+# (v648+: ui.webui.activity.NewProcessWebUIActivity, MODULE_ID; before v571: ui.activity.webui.WebUIActivity, MOD_ID)
+WX="$W/wxbin"; mkdir -p "$WX"
+printf '#!/bin/sh\necho "pm $*" >> "%s"\n[ "$2" = com.dergoogler.mmrl.wx ]\n' "$LOG" > "$WX/pm"
+printf '#!/bin/sh\necho "am $*" >> "%s"\ncase " $* " in *" -n com.dergoogler.mmrl.wx/$WX_HAS "*) exit 0;; esac\necho "Error type 3"; echo "Error: Activity class {$3} does not exist."\n' "$LOG" > "$WX/am"
+printf '#!/bin/sh\nexit 0\n' > "$WX/sleep"
+chmod +x "$WX"/*
+for has in .ui.webui.activity.NewProcessWebUIActivity .ui.activity.webui.WebUIActivity; do
+    reset_root
+    mkdir -p "$FAKE/data/adb/modules/tricky_store"
+    fake_module "$M"
+    : > "$LOG"
+    (export PATH="$WX:$PATH" WX_HAS="$has"; run_t 20 sh "$M/action.sh") > "$W/action.out" 2>&1
+    check "action.sh WebUI X with $has: that activity started with MODULE_ID and MOD_ID, nothing after it" sh -c '
+        [ "$(grep "^am start -n com.dergoogler.mmrl.wx/" "$1" | tail -n 1)" = "am start -n com.dergoogler.mmrl.wx/$2 -e MODULE_ID TA_utl -e MOD_ID TA_utl" ]' sh "$LOG" "$has"
+done
+
 # lite script: target.txt is replaced only when pm list packages succeeded
 LB="$W/litebin"; mkdir -p "$LB"
 printf '#!/bin/sh\n[ "$1" = -c ] && shift\nexec "$@"\n' > "$LB/su"
