@@ -244,6 +244,33 @@ ln -s "$M/webui" "$TEES/webroot"; ln -s "$M/action.sh" "$TEES/action.sh"
 (export PATH="$STUBS:$PATH"; run_t 20 sh "$M/uninstall.sh") > "$W/un.out" 2>&1
 check "uninstall.sh: TEESimulator webroot/action.sh symlinks removed" [ ! -L "$TEES/webroot" -a ! -L "$TEES/action.sh" ]
 
+# the module hides itself (module.prop removed; Magisk: hidden copy, TA_utl removed) unless the runtime ships its own
+# WebUI; the webroot link service.sh itself puts into a runtime without one is not a built-in WebUI
+boot() { # manager-env... : post-fs-data.sh then service.sh, as the manager runs them
+    (export PATH="$STUBS:$PATH"; unset KSU APATCH; for v in "$@"; do export "$v"; done
+     run_t 20 sh "$M/post-fs-data.sh" && run_t 30 sh "$M/service.sh") > "$W/boot.out" 2>&1
+}
+reset_root
+mkdir -p "$TS"; fake_module "$M"; mkdir -p "$M/webui"
+boot KSU=true
+check "service.sh KSU, runtime without its own WebUI: webroot linked, module.prop removed" [ -L "$TS/webroot" -a ! -e "$M/module.prop" ]
+reset_root
+mkdir -p "$TS/webroot"; fake_module "$M"; mkdir -p "$M/webui"
+boot KSU=true
+check "service.sh KSU, runtime with its own WebUI: module.prop kept, module's own webroot linked" [ -f "$M/module.prop" -a -L "$M/webroot" ]
+reset_root
+mkdir -p "$TS"; fake_module "$M"; mkdir -p "$M/webui"
+boot
+check "service.sh Magisk, runtime without its own WebUI: hidden copy without module.prop, TA_utl removed" \
+    [ -d "$H" -a ! -e "$H/module.prop" -a ! -e "$M" -a -L "$TS/webroot" ]
+# hotinstall.sh's own check (service.sh replaced by a stub that only makes its webroot link)
+reset_root
+mkdir -p "$TS"; fake_module "$M"; mkdir -p "$M/webui"
+printf 'ln -s "%s/webui" "%s/webroot"\n' "$M" "$TS" > "$M/service.sh"
+(export PATH="$STUBS:$PATH" KSU=true; run_t 20 sh "$M/hotinstall.sh") > "$W/hot.out" 2>&1
+n=0; while [ -e "$M/module.prop" ] && [ "$n" -lt 10 ]; do sleep 1; n=$((n + 1)); done
+check "hotinstall.sh, runtime without its own WebUI: module.prop removed after the installer exits" [ ! -e "$M/module.prop" ]
+
 # downloads fail on HTTP errors and are bounded in time
 reset_root
 fake_module "$M"
@@ -461,8 +488,13 @@ if have node; then
           [{ id: "tricky_store", name: "Tricky Store", versionCode: "245", author: "example" }, "legacy"],
         ]
         process.exit(cases.every(([p, want]) => pick(p) === want) && min === 246 ? 0 : 1)' "$PAT" "$MIN"
+    # real webui/src modules under node (tests/webui-node.mjs); each case gets an empty scratch root
+    wn() { # case description
+        _r=$(mktemp -d "$W/wn.XXXXXX") && check "$2" node "$ROOT/tests/webui-node.mjs" "$SRC" "$_r" "$1"
+    }
+    wn module-visible "config.ts: runtime webroot = this module's link -> hidden, real directory -> visible (TEESimulator too)"
 else
-    sk "backend replay (no node)"
+    sk "backend replay and WebUI node replays (no node)"
 fi
 # security_patch.txt per-package blocks ([com.example.app] ...) are kept verbatim: only the lines above the first header
 # are parsed as the default policy, and the file is not deleted while blocks exist

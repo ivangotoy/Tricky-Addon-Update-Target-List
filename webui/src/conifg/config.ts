@@ -1,3 +1,4 @@
+import { exec } from 'kernelsu-alt'
 import { TS_MOD_ID } from '../constant'
 import { file } from '../file'
 
@@ -108,7 +109,11 @@ export abstract class Config {
   abstract readonly policySchema: PolicySchema
 
   constructor(modId: string = TS_MOD_ID) {
-    this.moduleVisible = file.isDirectory(`/data/adb/modules/${modId}/webroot`).catch(() => false)
+    // a webroot link is the one service.sh made to this module's webui, not a WebUI of the runtime
+    this.moduleVisible = (async () => {
+      const webroot = `/data/adb/modules/${modId}/webroot`
+      return (await exec(`[ -d '${webroot}' ] && [ ! -L '${webroot}' ]`)).errno === 0
+    })().catch(() => false)
   }
 
   abstract read(): Promise<void>
