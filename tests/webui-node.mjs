@@ -23,6 +23,11 @@ export function spawn() { throw new Error('spawn is not stubbed') }
 export function toast() {}
 export const pm = {}
 `,
+  // the cases check OhMyKeymint field rules only, not its TOML round trip
+  'smol-toml': `
+export function parse() { throw new Error('smol-toml is not stubbed') }
+export function stringify() { throw new Error('smol-toml is not stubbed') }
+`,
 }
 
 registerHooks({
@@ -230,6 +235,17 @@ const CASES = {
     c.set('default_policy', { ...policy, vendor_patch: '2026-05-05' })
     await c.write()
     expect('security_patch.txt', get(SP), 'system=today\nboot=today\nvendor=2026-05-05\n')
+  },
+
+  // F67: OhMyKeymint trust values the WebUI accepts are the ones OhMyKeymint loads (it refuses the whole file otherwise)
+  async 'omk-grammar'() {
+    const { ConfigOhMyKeyMint } = await load('conifg/ohmykeymint/config_ohmykeymint.ts')
+    const schema = new ConfigOhMyKeyMint().policySchema
+    const ok = (key, v) => schema.getField(key).validate(v) === true
+    for (const v of ['auto', '0', '9', '17', '99']) expect(`os_version accepts ${v}`, ok('os_version', v), true)
+    for (const v of ['100', '160000', '-1', '16.0']) expect(`os_version refuses ${v}`, ok('os_version', v), false)
+    for (const v of ['auto', 'latest', '2026-01-01', '2026-12-31', '2026-02-29']) expect(`security_patch accepts ${v}`, ok('security_patch', v), true)
+    for (const v of ['2026-00-05', '2026-13-05', '2026-05-00', '2026-05-32', '20260505']) expect(`security_patch refuses ${v}`, ok('security_patch', v), false)
   },
 
   // F51: a deleted or renamed default profile is not recreated by a save; it comes back only for an app in no profile

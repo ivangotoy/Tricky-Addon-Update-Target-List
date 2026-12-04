@@ -28,7 +28,8 @@ const OMK_POLICY_SCHEMA = new PolicySchema({
     defaultValue: 'auto',
     options: ['auto'],
     placeholder: '15',
-    validate: (v) => !v || v === 'auto' || /^\d+$/.test(v) || 'auto | number',
+    // OhMyKeymint refuses the whole config.toml for anything else (src/config.rs validate_trust_config, is_security_patch_date)
+    validate: (v) => !v || v === 'auto' || /^\d{1,2}$/.test(v) || 'auto | 0-99',
   },
   security_patch: {
     label: 'Security Patch',
@@ -36,7 +37,7 @@ const OMK_POLICY_SCHEMA = new PolicySchema({
     options: ['auto', 'latest'],
     maxlength: 10,
     placeholder: 'YYYY-MM-DD',
-    validate: (v) => !v || ['auto', 'latest'].includes(v) || /^\d{4}-\d{2}-\d{2}$/.test(v) || 'auto | latest | YYYY-MM-DD',
+    validate: (v) => !v || ['auto', 'latest'].includes(v) || /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(v) || 'auto | latest | YYYY-MM-DD',
   },
   vb_key: {
     label: 'VB Key',
