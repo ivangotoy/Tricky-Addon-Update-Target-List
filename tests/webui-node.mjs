@@ -147,6 +147,17 @@ const CASES = {
     const cfg = JSON.parse(get(TEE))
     expect('problems', teesProblems(cfg), [])
     expect('profiles', Object.keys(cfg.profiles), ['main'])
+    // a profile created in the dialog is kept in memory and written once an app is given to it
+    let shown = null
+    const editor = { getField: () => undefined, setPolicy: p => { shown = p }, getPolicy: () => null }
+    const name = c.policySchema.getField('profile').onSelect('profile_new', editor, 'global', 'main')
+    await c.write()
+    expect('new profile not written yet', Object.keys(JSON.parse(get(TEE)).profiles), ['main'])
+    c.set('com.example.one', { ...shown, profile: name })
+    await c.write()
+    const next = JSON.parse(get(TEE))
+    expect('problems after assign', teesProblems(next), [])
+    expect('apps after assign', [next.profiles.main?.apps, next.profiles[name]?.apps], [undefined, ['com.example.one']])
   },
 
   // F65: a new profile does not copy the first profile's applyProperties or autoIncludeNewApps (at most one each)
@@ -230,7 +241,7 @@ const CASES = {
     const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')
     put(TEE, JSON.stringify({ version: 1, profiles: {
       p0: { mode: 'patch', model: 'Zero', apps: [] },
-      p1: { mode: 'patch', model: 'One', apps: [] },
+      p1: { mode: 'patch', model: 'One', apps: ['com.example.two'] },
       p2: { mode: 'patch', model: 'Two', apps: ['com.example.one'] },
     } }))
     const c = new ConfigTeeSimulator()

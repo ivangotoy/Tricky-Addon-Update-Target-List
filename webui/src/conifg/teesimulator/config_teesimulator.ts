@@ -276,7 +276,13 @@ export class ConfigTeeSimulator extends Config {
       this.#sectionBaseline.set(section, JSON.stringify(fresh))
     }
 
-    await file.write(this.CONFIG_FILE, JSON.stringify(this.#teeConfig, null, 2))
+    // TEESimulator refuses the whole file for a profile without apps that does not auto-include new ones (all its apps
+    // untargeted, or created and not given an app yet): such profiles stay in the dialog but are not written.
+    // With no app targeted at all it accepts no file either, so the profiles are then written as they are
+    const routing = Object.entries(this.#teeConfig.profiles)
+      .filter(([, profile]) => (Array.isArray(profile.apps) && profile.apps.length > 0) || profile.autoIncludeNewApps === true)
+    const profiles = routing.length > 0 ? Object.fromEntries(routing) : this.#teeConfig.profiles
+    await file.write(this.CONFIG_FILE, JSON.stringify({ ...this.#teeConfig, profiles }, null, 2))
   }
 
   #profilePolicy(name: string): Policy | null {

@@ -509,6 +509,7 @@ if have node; then
     }
     wn module-visible "config.ts: runtime webroot = this module's link -> hidden, real directory -> visible (TEESimulator too)"
     wn keybox-check "keybox.ts: only a document with a complete Key/PrivateKey block replaces keybox.xml, the bundled AOSP keybox passes (F60)"
+    wn tees-empty-profile "TEESimulator: a profile left without apps is not written (refused whole file) (F64)"
     wn tees-new-profile "TEESimulator: a new profile does not copy applyProperties/autoIncludeNewApps (F65)"
     wn legacy-blocks "config_legacy.ts: security_patch.txt [package] blocks kept on a default-policy save (F55)"
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
