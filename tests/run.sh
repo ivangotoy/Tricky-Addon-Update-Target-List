@@ -508,6 +508,14 @@ if have node; then
         _r=$(mktemp -d "$W/wn.XXXXXX") && check "$2" node "$ROOT/tests/webui-node.mjs" "$SRC" "$_r" "$1"
     }
     wn module-visible "config.ts: runtime webroot = this module's link -> hidden, real directory -> visible (TEESimulator too)"
+    wn legacy-blocks "config_legacy.ts: security_patch.txt [package] blocks kept on a default-policy save (F55)"
+    wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
+    wn legacy-grammar "config_legacy.ts: patch fields accept the documented values, 14 characters (F53/F56)"
+    wn tees-default "TEESimulator: no default profile recreated by a save, only for an app in no profile (F51)"
+    wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
+    wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
+    wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
+    wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"
 else
     sk "backend replay and WebUI node replays (no node)"
 fi

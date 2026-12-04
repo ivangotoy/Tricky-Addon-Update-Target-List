@@ -4,7 +4,7 @@
 // Usage: node tests/webui-node.mjs <webui/src dir> <empty scratch dir> <case>   (exit 0 = case passed)
 import { registerHooks } from 'node:module'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, statSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -55,6 +55,25 @@ globalThis.__taExec = async (command) => {
 }
 const load = (rel) => import(pathToFileURL(join(srcDir, rel)).href)
 const fail = (msg) => { throw new Error(msg) }
+const put = (path, data) => {
+  mkdirSync(dev(path).replace(/\/[^/]*$/, ''), { recursive: true })
+  writeFileSync(dev(path), data)
+}
+const get = (path) => readFileSync(dev(path), 'utf8')
+const expect = (what, got, want) => {
+  if (JSON.stringify(got) !== JSON.stringify(want)) fail(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`)
+}
+// minimal DOM stand-ins for modules that only touch these
+class FakeClassList {
+  #set = new Set()
+  constructor(...names) { names.forEach(n => this.#set.add(n)) }
+  add(n) { this.#set.add(n) }
+  remove(n) { this.#set.delete(n) }
+  contains(n) { return this.#set.has(n) }
+  toggle(n, on) { (on ?? !this.#set.has(n)) ? this.#set.add(n) : this.#set.delete(n) }
+}
+const SP = '/data/adb/tricky_store/security_patch.txt'
+const TEE = '/data/adb/teesim/config.json'
 
 const CASES = {
   // a runtime webroot that is the link service.sh made to this module's webui is not a built-in WebUI: the module is
@@ -75,6 +94,127 @@ const CASES = {
     if (linked !== false || builtIn !== true || tees !== true || missing !== false) {
       fail(`linked ${linked} (want false), built-in ${builtIn} (want true), teesim ${tees} (want true), missing ${missing} (want false)`)
     }
+  },
+
+  // F55: security_patch.txt per-package blocks survive a default-policy save; only the lines above the first header are globals
+  async 'legacy-blocks'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    put('/data/adb/tricky_store/target.txt', 'com.example.one\n')
+    put(SP, 'system=202601\n\n[com.example.one]\nsystem=prop\nboot=no\n')
+    const c = new ConfigLegacy()
+    await c.read()
+    expect('globals read', c.get('default_policy'), { os_patch: '202601' })
+    c.set('default_policy', { os_patch: '202605', boot_patch: '20260505', vendor_patch: 'no' })
+    await c.write()
+    expect('security_patch.txt', get(SP), 'system=202605\nboot=20260505\nvendor=no\n\n[com.example.one]\nsystem=prop\nboot=no\n')
+  },
+
+  // F57: a target-list save leaves security_patch.txt (comments, all-"no" file) alone when the default policy did not change
+  async 'legacy-untouched'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const sp = '# made by hand\nsystem=no\nboot=no\nvendor=no\n'
+    put('/data/adb/tricky_store/target.txt', 'com.example.one\n')
+    put(SP, sp)
+    const c = new ConfigLegacy()
+    await c.read()
+    c.push('target', 'com.example.two')
+    await c.write()
+    expect('security_patch.txt', get(SP), sp)
+    expect('target.txt', get('/data/adb/tricky_store/target.txt'), 'com.example.one\ncom.example.two\n')
+  },
+
+  // F53/F56: legacy patch fields take the documented values and are long enough to type them
+  async 'legacy-grammar'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const schema = new ConfigLegacy().policySchema
+    for (const key of ['os_patch', 'vendor_patch', 'boot_patch']) {
+      const meta = schema.getField(key)
+      expect(`${key} maxlength`, meta.maxlength, 14)
+      for (const v of ['2026-05-05', '20260505', '202605', 'YYYY-MM-DD', 'yyyymm05', 'prop', 'no', 'device_default']) {
+        expect(`${key} accepts ${v}`, meta.validate(v), true)
+      }
+      expect(`${key} refuses 2026-5`, meta.validate('2026-5') === true, false)
+    }
+  },
+
+  // F51: a deleted or renamed default profile is not recreated by a save; it comes back only for an app in no profile
+  async 'tees-default'() {
+    const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')
+    put(TEE, JSON.stringify({ version: 1, profiles: { main: { mode: 'patch', apps: ['com.example.one'] } } }))
+    const c = new ConfigTeeSimulator()
+    await c.read()
+    await c.write()
+    expect('profiles after a plain save', Object.keys(JSON.parse(get(TEE)).profiles), ['main'])
+    c.push('target', 'com.example.two')
+    await c.write()
+    const profiles = JSON.parse(get(TEE)).profiles
+    expect('profiles after adding an app', Object.keys(profiles), ['main', 'default'])
+    expect('default apps', profiles.default.apps, ['com.example.two'])
+  },
+
+  // F52: deleting the profile the global dialog shows shows and activates the first remaining profile
+  async 'tees-delete'() {
+    const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')
+    put(TEE, JSON.stringify({ version: 1, profiles: {
+      p0: { mode: 'patch', model: 'Zero', apps: [] },
+      p1: { mode: 'patch', model: 'One', apps: [] },
+      p2: { mode: 'patch', model: 'Two', apps: ['com.example.one'] },
+    } }))
+    const c = new ConfigTeeSimulator()
+    await c.read()
+    let shown = null
+    const editor = { getField: k => (k === 'profile' ? { value: 'p0' } : undefined), setPolicy: p => { shown = p }, getPolicy: () => null }
+    // switch to p2 and cancel: the reopened dialog shows p0 (the select lists p0 first) while p2 stays active
+    c.policySchema.getField('profile').onSelect('p2', editor, 'global', 'p0')
+    c.policySchema.getField('delete_profile').onClick(editor, 'global')
+    expect('dialog shows', shown?.profile, 'p1')
+    c.set('default_policy', { ...shown, model: 'Changed' })
+    await c.write()
+    const profiles = JSON.parse(get(TEE)).profiles
+    expect('profiles', Object.keys(profiles), ['p1', 'p2'])
+    expect('edited profile', [profiles.p1.model, profiles.p2.model], ['Changed', 'Two'])
+  },
+
+  // F41: select-from-denylist skips a package already targeted with a mode suffix
+  async 'denylist-suffix'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    const c = new ConfigLegacy()
+    c.set({ target: ['com.example.one!', 'com.example.two?'] })
+    const cli = { getMagiskDenyList: async () => ['com.example.one', 'com.example.two', 'com.example.three'] }
+    await new AppList(c, cli, { show() {} }).fetchDenyList()
+    expect('target', c.get('target'), ['com.example.one!', 'com.example.two?', 'com.example.three'])
+  },
+
+  // F39: Ctrl+A/D/F/S inside a text field stay text editing; on other targets and Escape everywhere they are shortcuts
+  async 'keybind-text-field'() {
+    let handler = null
+    globalThis.document = { addEventListener: (type, f) => { if (type === 'keydown') handler = f } }
+    globalThis.HTMLTextAreaElement = class {}
+    globalThis.HTMLInputElement = class { constructor(type) { this.type = type } }
+    const { Keybind } = await load('keybind.ts')
+    const fired = []
+    const k = new Keybind()
+    for (const e of ['keybind-select-all', 'keybind-esc']) k.on(e, () => fired.push(e))
+    const press = (key, target) => handler({ ctrlKey: key !== 'Escape', key, composedPath: () => [target], preventDefault() {}, stopPropagation() {} })
+    press('a', new HTMLInputElement('text'))
+    press('a', new HTMLTextAreaElement())
+    press('Escape', new HTMLInputElement('text'))
+    press('a', new HTMLInputElement('checkbox'))
+    press('a', {})
+    expect('emitted', fired, ['keybind-esc', 'keybind-select-all', 'keybind-select-all'])
+  },
+
+  // F46b: show() while the search is open pushes no second history entry
+  async 'search-show-once'() {
+    const { SearchBar } = await load('search_bar/search_bar.ts')
+    const pushed = []
+    const bar = new SearchBar({ push: k => pushed.push(k), consume() {} })
+    const field = { value: '', classList: new FakeClassList('hide'), focus() {}, querySelector: () => ({}) }
+    bar.init(field, [], { querySelectorAll: () => [] })
+    bar.show()
+    bar.show()
+    expect('history pushes', pushed, ['search'])
   },
 }
 
