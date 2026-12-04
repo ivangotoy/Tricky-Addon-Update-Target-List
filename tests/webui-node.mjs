@@ -96,6 +96,26 @@ const CASES = {
     }
   },
 
+  // F60: only a document with a complete Key block holding a PrivateKey replaces keybox.xml (the bundled AOSP keybox passes)
+  async 'keybox-check'() {
+    const { Keybox } = await load('keybox/keybox.ts')
+    const kb = new Keybox({}, { configPath: '/data/adb/tricky_store' }, {}, { show() {} })
+    const path = '/data/adb/tricky_store/keybox.xml'
+    put(path, 'previous keybox\n')
+    for (const bad of ['<!DOCTYPE html><html><body>rate limited</body></html>', '{"error":"not found"}', ' \n',
+      '<?xml version="1.0"?>\n<AndroidAttestation>\n<Keybox DeviceID="x">\n<Key algorithm="ecdsa">\n<PrivateKey format="pem">\nAAAA']) {
+      expect(`refused ${JSON.stringify(bad.slice(0, 20))}`, await kb.setKeybox(bad), false)
+    }
+    expect('keybox.xml after refusals', get(path), 'previous keybox\n')
+    // a document without the AndroidAttestation/Keybox wrappers (read by OhMyKeymint's Key-block parser) is kept
+    expect('bare Key block accepted', await kb.setKeybox('<Key algorithm="ecdsa"><PrivateKey format="pem">x</PrivateKey></Key>'), true)
+    expect('single-quoted attribute accepted', await kb.setKeybox("<AndroidAttestation><Keybox><Key algorithm='rsa'><PrivateKey>x</PrivateKey></Key></Keybox></AndroidAttestation>"), true)
+    const hex = readFileSync(join(srcDir, '../../module/common/.default'), 'utf8').replace(/\s/g, '')
+    const aosp = Buffer.from(Buffer.from(hex, 'hex').toString('utf8'), 'base64').toString('utf8')
+    expect('bundled AOSP keybox accepted', await kb.setKeybox(aosp), true)
+    expect('keybox.xml', get(path).trim(), aosp.trim())
+  },
+
   // F55: security_patch.txt per-package blocks survive a default-policy save; only the lines above the first header are globals
   async 'legacy-blocks'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')

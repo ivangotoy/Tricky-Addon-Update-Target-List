@@ -508,6 +508,7 @@ if have node; then
         _r=$(mktemp -d "$W/wn.XXXXXX") && check "$2" node "$ROOT/tests/webui-node.mjs" "$SRC" "$_r" "$1"
     }
     wn module-visible "config.ts: runtime webroot = this module's link -> hidden, real directory -> visible (TEESimulator too)"
+    wn keybox-check "keybox.ts: only a document with a complete Key/PrivateKey block replaces keybox.xml, the bundled AOSP keybox passes (F60)"
     wn legacy-blocks "config_legacy.ts: security_patch.txt [package] blocks kept on a default-policy save (F55)"
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
     wn legacy-grammar "config_legacy.ts: patch fields accept the documented values, 14 characters (F53/F56)"

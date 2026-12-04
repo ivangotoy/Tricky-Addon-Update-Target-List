@@ -84,6 +84,8 @@ export class Keybox {
   }
 
   async setKeybox(content: string): Promise<boolean> {
+    // downloads can answer 200 with an error page or a cut-off body: only a keybox document replaces keybox.xml
+    if (!Keybox.isKeybox(content)) return false
     try {
       await file.write(this.keyboxPath, content, true)
       return true
@@ -136,6 +138,11 @@ export class Keybox {
 
     const serializer = new XMLSerializer()
     return serializer.serializeToString(xmlDoc)
+  }
+
+  // the loosest shape the keybox readers share: a complete <Key algorithm="..."> block holding a <PrivateKey>
+  static isKeybox(content: string): boolean {
+    return /<Key\s+algorithm=(?:"[^"]+"|'[^']+')\s*>[\s\S]*?<PrivateKey[\s>][\s\S]*?<\/Key\s*>/.test(content)
   }
 
   static isKeygenAvailable(): boolean {
