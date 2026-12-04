@@ -72,6 +72,20 @@ class FakeClassList {
   contains(n) { return this.#set.has(n) }
   toggle(n, on) { (on ?? !this.#set.has(n)) ? this.#set.add(n) : this.#set.delete(n) }
 }
+// the whole-file checks of TEESimulator's ConfigStore.kt (v4.x): a file failing one is refused and the previous one kept
+const teesProblems = (cfg) => {
+  const out = []
+  const profiles = Object.entries(cfg.profiles ?? {})
+  if (cfg.version !== 1) out.push('version')
+  if (profiles.length === 0) out.push('no profiles')
+  for (const [id, p] of profiles) {
+    if (!String(p.keybox ?? '').trim()) out.push(`${id}: no keybox`)
+    if (!(Array.isArray(p.apps) && p.apps.length) && p.autoIncludeNewApps !== true) out.push(`${id}: no apps`)
+  }
+  if (profiles.filter(([, p]) => p.applyProperties === true).length > 1) out.push('two applyProperties')
+  if (profiles.filter(([, p]) => p.autoIncludeNewApps === true).length > 1) out.push('two autoIncludeNewApps')
+  return out
+}
 const SP = '/data/adb/tricky_store/security_patch.txt'
 const TEE = '/data/adb/teesim/config.json'
 
@@ -117,6 +131,42 @@ const CASES = {
     const aosp = Buffer.from(Buffer.from(hex, 'hex').toString('utf8'), 'base64').toString('utf8')
     expect('bundled AOSP keybox accepted', await kb.setKeybox(aosp), true)
     expect('keybox.xml', get(path).trim(), aosp.trim())
+  },
+
+  // F64: a profile left without apps (its apps untargeted) is not written: TEESimulator refuses the whole file for it
+  async 'tees-empty-profile'() {
+    const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')
+    put(TEE, JSON.stringify({ version: 1, profiles: {
+      main: { keybox: 'keybox.xml', mode: 'patch', apps: ['com.example.one'] },
+      work: { keybox: 'keybox.xml', mode: 'patch', apps: ['com.example.two'] },
+    } }))
+    const c = new ConfigTeeSimulator()
+    await c.read()
+    c.pop('target', 'com.example.two')
+    await c.write()
+    const cfg = JSON.parse(get(TEE))
+    expect('problems', teesProblems(cfg), [])
+    expect('profiles', Object.keys(cfg.profiles), ['main'])
+  },
+
+  // F65: a new profile does not copy the first profile's applyProperties or autoIncludeNewApps (at most one each)
+  async 'tees-new-profile'() {
+    const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')
+    put(TEE, JSON.stringify({ version: 1, profiles: {
+      main: { keybox: 'keybox.xml', mode: 'patch', applyProperties: true, autoIncludeNewApps: true, apps: ['com.example.one'] },
+    } }))
+    const c = new ConfigTeeSimulator()
+    await c.read()
+    let shown = null
+    const editor = { getField: () => undefined, setPolicy: p => { shown = p }, getPolicy: () => null }
+    const name = c.policySchema.getField('profile').onSelect('profile_new', editor, 'global', 'main')
+    c.push('target', 'com.example.two')
+    c.set('com.example.two', { ...shown, profile: name })
+    await c.write()
+    const cfg = JSON.parse(get(TEE))
+    expect('problems', teesProblems(cfg), [])
+    expect('apps', [cfg.profiles.main.apps, cfg.profiles[name].apps], [['com.example.one'], ['com.example.two']])
+    expect('main keeps its flags', [cfg.profiles.main.applyProperties, cfg.profiles.main.autoIncludeNewApps], [true, true])
   },
 
   // F55: security_patch.txt per-package blocks survive a default-policy save; only the lines above the first header are globals

@@ -351,6 +351,9 @@ export class ConfigTeeSimulator extends Config {
     const base = names.length > 0 ? this.#teeConfig.profiles[names[0]] : undefined
     const clone: TeeProfile = isRecord(base) ? JSON.parse(JSON.stringify(base)) : { apps: [] }
     clone.apps = []
+    // TEESimulator refuses a config with two profiles setting either flag: the copy starts without them
+    delete clone.applyProperties
+    delete clone.autoIncludeNewApps
     let i = 1
     let name = `profile${i}`
     while (this.#hasProfile(name)) name = `profile${++i}`
