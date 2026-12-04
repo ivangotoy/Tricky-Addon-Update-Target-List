@@ -270,6 +270,21 @@ printf 'ln -s "%s/webui" "%s/webroot"\n' "$M" "$TS" > "$M/service.sh"
 (export PATH="$STUBS:$PATH" KSU=true; run_t 20 sh "$M/hotinstall.sh") > "$W/hot.out" 2>&1
 n=0; while [ -e "$M/module.prop" ] && [ "$n" -lt 10 ]; do sleep 1; n=$((n + 1)); done
 check "hotinstall.sh, runtime without its own WebUI: module.prop removed after the installer exits" [ ! -e "$M/module.prop" ]
+# Magisk action button: the WebUI app gets the module id whose webroot is this WebUI (the runtime's link while TA_utl is
+# hidden, TA_utl itself next to a runtime with its own WebUI)
+TEES="$FAKE/data/adb/modules/teesim"
+for c in link own; do
+    reset_root
+    mkdir -p "$TEES"; [ "$c" = own ] && mkdir -p "$TEES/webroot"
+    fake_module "$M"; mkdir -p "$M/webui"
+    boot
+    [ -d "$M" ] && A="$M/action.sh" || A="$H/action.sh"
+    : > "$LOG"
+    (export PATH="$STUBS:$PATH"; run_t 20 sh "$A") > "$W/action.out" 2>&1
+    [ "$c" = link ] && want=teesim || want=TA_utl
+    check "action.sh Magisk, TEESimulator ($c webroot): WebUI opened with id $want, that module has the webroot" sh -c '
+        grep -qxF "am start -n io.github.a13e300.ksuwebui/.WebUIActivity -e id $2" "$1" && [ -d "$3/$2/webroot" ]' sh "$LOG" "$want" "$FAKE/data/adb/modules"
+done
 
 # downloads fail on HTTP errors and are bounded in time
 reset_root

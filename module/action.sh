@@ -14,11 +14,13 @@ if [ -d "/data/adb/modules/$TS_ID" ] && [ ! -e "/data/adb/modules/$TS_ID/remove"
 elif [ -d "/data/adb/modules/$OMK_ID" ] && [ ! -e "/data/adb/modules/$OMK_ID/remove" ]; then
     ID=$OMK_ID
 elif [ -d "/data/adb/modules/$TEES_ID" ] && [ ! -e "/data/adb/modules/$TEES_ID/remove" ]; then
-    ID=$MOD_ID
+    ID=$TEES_ID
 else
     echo "! Tricky Store not found"
     exit 1
 fi
+# the runtime shows this WebUI only through the webroot link service.sh made; otherwise TA_utl has it
+[ -L "/data/adb/modules/$ID/webroot" ] || ID=$MOD_ID
 
 manual_download() {
     echo "$1"
