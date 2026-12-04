@@ -91,6 +91,9 @@ const CASES = {
     mkdirSync(dev('/data/adb/modules/teesim/webroot'), { recursive: true })
     const tees = await new ConfigTeeSimulator().isModuleVisible
     const missing = await new ConfigLegacy('no_such_module').isModuleVisible
+    // the id comes from the runtime's module.prop: a quote in it must not end the shell word
+    await new ConfigLegacy("x'; touch /data/adb/injected; '").isModuleVisible
+    if (existsSync(dev('/data/adb/injected'))) fail('module id ran as a shell command')
     if (linked !== false || builtIn !== true || tees !== true || missing !== false) {
       fail(`linked ${linked} (want false), built-in ${builtIn} (want true), teesim ${tees} (want true), missing ${missing} (want false)`)
     }

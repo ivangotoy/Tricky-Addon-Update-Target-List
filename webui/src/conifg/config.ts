@@ -111,8 +111,8 @@ export abstract class Config {
   constructor(modId: string = TS_MOD_ID) {
     // a webroot link is the one service.sh made to this module's webui, not a WebUI of the runtime
     this.moduleVisible = (async () => {
-      const webroot = `/data/adb/modules/${modId}/webroot`
-      return (await exec(`[ -d '${webroot}' ] && [ ! -L '${webroot}' ]`)).errno === 0
+      const webroot = `'/data/adb/modules/${modId.replace(/'/g, "'\\''")}/webroot'`
+      return (await exec(`[ -d ${webroot} ] && [ ! -L ${webroot} ]`)).errno === 0
     })().catch(() => false)
   }
 
