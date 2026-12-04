@@ -619,6 +619,10 @@ EOF
         cp "$ROOT/.forgejo/module-ci.sh" "$_b/.forgejo/"
         if [ "$1" = ok ]; then
             printf 'build() { echo zip > "$OUT/module.zip"; }\n' > "$_b/.forgejo/module-ci.conf"
+        elif [ "$1" = hardlink ]; then
+            # a hard link is a regular file: root's write of desc would land in the linked file
+            printf 'keep\n' > "$BW/outside"
+            printf 'build() { echo zip > "$OUT/module.zip"; ln "%s" "$OUT/desc"; }\n' "$BW/outside" > "$_b/.forgejo/module-ci.conf"
         else
             printf 'build() { echo "stub build failed" >&2; return 1; }\n' > "$_b/.forgejo/module-ci.conf"
         fi
@@ -631,6 +635,7 @@ EOF
         (cd "$_b" && env PATH="$BW/bin:$PATH" SETPRIV_LOG="$_b/setpriv.log" SERVER_URL=https://forge.invalid \
             REPOSITORY=owner/repo BASE_SHA="$(git rev-parse HEAD)" bash .forgejo/module-ci.sh build "$_b") > "$_b/out.log" 2>&1 || _rc=$?
         if [ "$1" = ok ]; then _want=0; [ -f "$_b/.ci-out/module.zip" ] && _res=zip || _res=missing
+        elif [ "$1" = hardlink ]; then _want=1; [ "$(cat "$BW/outside")" = keep ] && grep -q "is not a regular file" "$_b/out.log" && _res=refused || _res=missing
         else _want=1; grep -q "stub build failed" "$_b/out.log" && _res=stub-failure || _res=missing; fi
         if [ "$([ "$_rc" = 0 ] && echo 0 || echo 1)" = "$_want" ] && [ "$_res" != missing ] \
             && ! grep -q "unbound variable" "$_b/out.log" && grep -q 'kill-requested .*--reuid=1000 .*kill -9 -1' "$_b/setpriv.log"; then
@@ -641,6 +646,7 @@ EOF
     }
     build_step ok
     build_step failed
+    build_step hardlink
 fi
 
 # the job builds the dispatched commit even when main has moved since: the steps whose run text
