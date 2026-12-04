@@ -174,7 +174,7 @@ export class KeyboxRepo {
 
   async #fetchAndSetKeybox(url: string): Promise<void> {
     try {
-      const response = await fetch(url)
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
       if (!response.ok) {
         this.#snackbar.show(i18n.t('prompt_keybox_repo_set_error'), false)
         return
