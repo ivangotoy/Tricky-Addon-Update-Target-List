@@ -4,6 +4,8 @@ import { isDev } from '../../utils/dev'
 import { Config, PolicySchema } from '../config'
 import type { ConfigData, Policy } from '../config'
 
+const KEYBOX_SECTION = /^\[[a-zA-Z0-9_.-]+\.xml\]$/
+
 function parseTarget(raw: string): string[] {
   const targets: string[] = []
   for (const line of raw.split('\n')) {
@@ -146,6 +148,19 @@ export class ConfigLegacy extends Config {
   protected override readonly perAppConfig: boolean = true
 
   override readonly policySchema: PolicySchema = LEGACY_POLICY_SCHEMA
+
+  // TEESimulator before 4.0 reads a [name.xml] line in target.txt as the keybox of the entries after it: a new target
+  // goes above the first such line, so it gets the default keybox instead of the last section's
+  override push(section: string, value: string): void {
+    const target = this.get(section)
+    const idx = section === 'target' && Array.isArray(target) ? target.findIndex(line => KEYBOX_SECTION.test(line)) : -1
+    if (idx === -1) {
+      super.push(section, value)
+    } else {
+      (target as string[]).splice(idx, 0, value)
+    }
+  }
+
   // security_patch.txt from its first [package.name] header on, written back unchanged
   #packageBlocks = ''
   // default policy as read: a save that did not change it leaves security_patch.txt (values, comments) untouched

@@ -248,6 +248,20 @@ const CASES = {
     for (const v of ['2026-00-05', '2026-13-05', '2026-05-00', '2026-05-32', '20260505']) expect(`security_patch refuses ${v}`, ok('security_patch', v), false)
   },
 
+  // F68: a new target goes above the first [name.xml] keybox section of target.txt (TEESimulator before 4.0)
+  async 'legacy-keybox-section'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    put('/data/adb/tricky_store/target.txt', 'com.example.one\n[work.xml]\ncom.example.two!\n')
+    const c = new ConfigLegacy()
+    await c.read()
+    const cli = { getMagiskDenyList: async () => ['com.example.three'] }
+    await new AppList(c, cli, { show() {} }).fetchDenyList()
+    await c.write()
+    expect('target.txt', get('/data/adb/tricky_store/target.txt').trim().split('\n'),
+      ['com.example.one', 'com.example.three', '[work.xml]', 'com.example.two!'])
+  },
+
   // F51: a deleted or renamed default profile is not recreated by a save; it comes back only for an app in no profile
   async 'tees-default'() {
     const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')

@@ -531,6 +531,7 @@ if have node; then
     wn legacy-blocks "config_legacy.ts: security_patch.txt [package] blocks kept on a default-policy save (F55)"
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
     wn omk-grammar "config_ohmykeymint.ts: os_version 0-99 and real patch dates only, as OhMyKeymint loads them (F67)"
+    wn legacy-keybox-section "config_legacy.ts: a new target goes above the first [name.xml] keybox section (F68)"
     wn legacy-grammar "config_legacy.ts: patch fields accept the documented values and today, 14 characters (F53/F56/F66)"
     wn tees-default "TEESimulator: no default profile recreated by a save, only for an app in no profile (F51)"
     wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
