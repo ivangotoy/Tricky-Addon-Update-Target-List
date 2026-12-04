@@ -1,3 +1,4 @@
+import { TS_MOD_ID } from '../constant'
 import { file } from '../file'
 
 export interface Policy {
@@ -99,12 +100,16 @@ export abstract class Config {
   protected readonly CONFIG_PATH: string = '/data/adb/tricky_store'
 
   protected readonly perAppConfig: boolean = true
-  protected readonly moduleVisible: boolean = false
+  protected readonly moduleVisible: Promise<boolean>
 
   #data: ConfigData = {}
   // a config file that exists but could not be read or parsed: write() refuses instead of replacing it with defaults
   #unreadable: string | null = null
   abstract readonly policySchema: PolicySchema
+
+  constructor(modId: string = TS_MOD_ID) {
+    this.moduleVisible = file.isDirectory(`/data/adb/modules/${modId}/webroot`).catch(() => false)
+  }
 
   abstract read(): Promise<void>
   abstract write(): Promise<void>
@@ -211,7 +216,7 @@ export abstract class Config {
     return this.perAppConfig
   }
 
-  get isModuleVisible(): boolean {
+  get isModuleVisible(): Promise<boolean> {
     return this.moduleVisible
   }
 }
