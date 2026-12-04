@@ -507,6 +507,9 @@ check "conifg/index.ts: fork pattern -> legacy whatever files exist, else versio
     grep -qF "case ConfigIni.support(versionCode) && !TS_FORK_PATTERN.test(Object.values(tsInfo).join('"'"'\\n'"'"')):" "$1" &&
     [ "$(grep -cF -e "file.exist" -e "/data/adb/tricky_store/" "$1")" = 0 ] &&
     grep -qF "return await createConfig(await cli.getTrickyStoreInfo())" "$1"' sh "$IDX"
+# OD2: the default-policy menu entry goes when the backend has no default-policy fields (qwq233/TrickyStore)
+check "main.ts removes the default-policy menu entry for a backend without global policy fields" \
+    grep -qF "if (config.policySchema.getFields('global').length === 0) document.getElementById('default-policy')?.remove()" "$SRC/main.ts"
 if have node; then
     # replay the decision with the real pattern and the real ConfigIni.support threshold
     PAT=$(sed -n 's|^const TS_FORK_PATTERN = \(/.*/\)$|\1|p' "$IDX")
@@ -532,6 +535,7 @@ if have node; then
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
     wn omk-grammar "config_ohmykeymint.ts: os_version 0-99 and real patch dates only, as OhMyKeymint loads them (F67)"
     wn legacy-keybox-section "config_legacy.ts: a new target goes above the first [name.xml] keybox section (F68)"
+    wn qwq233-fork "qwq233 TrickyStore (author 5ec1cff, James Clef): no leaf-hack mode, no security_patch.txt editor or write; other runtimes unchanged (OD2)"
     wn legacy-grammar "config_legacy.ts: patch fields accept the documented values and today, 14 characters (F53/F56/F66)"
     wn tees-default "TEESimulator: no default profile recreated by a save, only for an app in no profile (F51)"
     wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
@@ -552,7 +556,7 @@ check "config_legacy.ts patch fields allow 14 characters (device_default, YYYY-M
 # a target-list save that did not change the default policy leaves security_patch.txt alone ("no" values and comments kept)
 check "config_legacy.ts writes or deletes security_patch.txt only when the default policy changed since read()" sh -c '
     grep -qF "this.#readPolicy = JSON.stringify(data.default_policy ?? null)" "$1" &&
-    grep -A1 "const policyNow = JSON.stringify(data.default_policy ?? null)" "$1" | grep -qF "if (policyNow !== this.#readPolicy) {" &&
+    grep -A1 "const policyNow = JSON.stringify(data.default_policy ?? null)" "$1" | grep -qF "if (this.patchFile && policyNow !== this.#readPolicy) {" &&
     grep -qF "this.#readPolicy = policyNow" "$1"' sh "$LEG"
 # a failed module download leaves no partial module.zip behind
 check "update.ts deletes the partial module.zip when the download throws" \

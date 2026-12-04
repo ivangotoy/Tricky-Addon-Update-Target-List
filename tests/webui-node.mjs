@@ -262,6 +262,52 @@ const CASES = {
       ['com.example.one', 'com.example.three', '[work.xml]', 'com.example.two!'])
   },
 
+  // OD2: on qwq233/TrickyStore (module.prop author "5ec1cff, James Clef"; reads target.txt without `?` and devconfig.toml, not
+  // security_patch.txt) the WebUI offers neither leaf-hack mode nor the security_patch.txt editor; every other runtime as before
+  async 'qwq233-fork'() {
+    const runtimes = [
+      ['TrickyStore 1.4.1', 'tricky_store', 'Tricky Store', '5ec1cff, aviraxp and Cyberenchanter', '245', { leaf: true, patch: true }],
+      ['TrickyStore >= 246', 'tricky_store', 'Tricky Store', 'example', '246', { leaf: false, patch: true }],
+      ['TrickyStoreOSS', 'tricky_store', 'Tricky Store OSS', 'beakthoven', '172', { leaf: true, patch: true }],
+      ['TEESimulator 1.0', 'tricky_store', 'TEESimulator', 'JingMatrix, beakthoven', '74', { leaf: true, patch: true }],
+      ['TEESimulator 3.2', 'tricky_store', 'TEESimulator', 'JingMatrix', '67', { leaf: true, patch: true }],
+      ['qwq233 TrickyStore', 'tricky_store', 'Tricky Store', '5ec1cff, James Clef', '100', { leaf: false, patch: false }],
+      ['TEESimulator 4.x', 'teesim', 'TEESimulator', 'JingMatrix', '34', { leaf: false, patch: true }],
+      ['OhMyKeymint', 'oh_my_keymint', 'Oh My Keymint', 'James Clef', '182', { leaf: false, patch: true }],
+    ]
+    const features = (config) => ({
+      leaf: (config.policySchema.getField('app_mode')?.options ?? []).includes('mode_leaf_hack'),
+      patch: config.policySchema.getFields('global').length > 0,
+    })
+    let n = 0
+    for (const [label, id, name, author, versionCode, want] of runtimes) {
+      rmSync(dev('/data/adb/modules'), { recursive: true, force: true })
+      put(`/data/adb/modules/${id}/module.prop`, `id=${id}\nname=${name}\nversion=v1\nversionCode=${versionCode}\nauthor=${author}\n`)
+      const { config } = await import(pathToFileURL(join(srcDir, 'conifg/index.ts')).href + `?runtime=${n++}`)
+      expect(label, features(config), want)
+    }
+
+    // the fork's config as index.ts makes it: `pkg?` is a selected app in auto mode, written back as `pkg`; `pkg!` kept;
+    // security_patch.txt (globals and [package] blocks) is neither written nor deleted by a save
+    rmSync(dev('/data/adb/modules'), { recursive: true, force: true })
+    put('/data/adb/modules/tricky_store/module.prop', 'id=tricky_store\nname=Tricky Store\nversionCode=100\nauthor=5ec1cff, James Clef\n')
+    const { config: c } = await import(pathToFileURL(join(srcDir, 'conifg/index.ts')).href + `?runtime=${n++}`)
+    put('/data/adb/tricky_store/target.txt', 'com.example.one?\ncom.example.two!\ncom.example.three\n')
+    const patch = '# kept as it is\nsystem=202601\n\n[com.example.one]\nsystem=prop\n'
+    put(SP, patch)
+    await c.read()
+    expect('target read', c.get('target'), ['com.example.one', 'com.example.two!', 'com.example.three'])
+    expect('com.example.one mode', c.get('com.example.one'), undefined)
+    expect('com.example.two mode', c.get('com.example.two'), { app_mode: 'mode_certificate_generating' })
+    c.set('default_policy', { os_patch: '202605', vendor_patch: 'no', boot_patch: 'no' })
+    await c.write()
+    expect('target.txt', get('/data/adb/tricky_store/target.txt'), 'com.example.one\ncom.example.two!\ncom.example.three\n')
+    expect('security_patch.txt', get(SP), patch)
+    rmSync(dev(SP))
+    await c.write()
+    expect('security_patch.txt not created', existsSync(dev(SP)), false)
+  },
+
   // F51: a deleted or renamed default profile is not recreated by a save; it comes back only for an app in no profile
   async 'tees-default'() {
     const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')

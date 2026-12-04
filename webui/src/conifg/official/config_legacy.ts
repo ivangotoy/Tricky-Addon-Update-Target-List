@@ -139,6 +139,18 @@ const LEGACY_POLICY_SCHEMA: PolicySchema = new PolicySchema({
   },
 })
 
+// qwq233/TrickyStore reads target.txt without the `?` suffix and takes patch levels from devconfig.toml, not
+// security_patch.txt: only auto and certificate generating modes, no security_patch.txt fields
+const QWQ233_POLICY_SCHEMA: PolicySchema = new PolicySchema({
+  app_mode: {
+    type: 'select',
+    label: 'mode_dialog_title',
+    options: ['mode_auto', 'mode_certificate_generating'],
+    defaultValue: 'mode_auto',
+    globalPolicy: false,
+  },
+})
+
 export class ConfigLegacy extends Config {
   override readonly identity: string = 'TS-L'
 
@@ -147,7 +159,16 @@ export class ConfigLegacy extends Config {
 
   protected override readonly perAppConfig: boolean = true
 
-  override readonly policySchema: PolicySchema = LEGACY_POLICY_SCHEMA
+  override readonly policySchema: PolicySchema
+
+  // false: the runtime does not read security_patch.txt (qwq233/TrickyStore); it is never read, written or deleted
+  readonly patchFile: boolean
+
+  constructor(modId?: string, patchFile: boolean = true) {
+    super(modId)
+    this.patchFile = patchFile
+    this.policySchema = patchFile ? LEGACY_POLICY_SCHEMA : QWQ233_POLICY_SCHEMA
+  }
 
   // TEESimulator before 4.0 reads a [name.xml] line in target.txt as the keybox of the entries after it: a new target
   // goes above the first such line, so it gets the default keybox instead of the last section's
@@ -182,23 +203,27 @@ export class ConfigLegacy extends Config {
       try {
         const targetRaw = await file.read(this.CONFIG_FILE)
         data.target = parseTarget(targetRaw)
+        // without leaf-hack mode a `pkg?` line is the app in auto mode, written back as `pkg`
+        if (!this.patchFile) data.target = data.target.map(entry => entry.replace(/\?$/, ''))
       } catch {
         await this.readFailed(this.CONFIG_FILE)
         data.target = []
       }
 
-      try {
-        const spRaw = await file.read(this.SECURITY_PATCH_FILE)
-        const [globalPart, packageBlocks] = splitPackageBlocks(spRaw)
-        this.#packageBlocks = packageBlocks
-        const policy = parseSecurityPatch(globalPart)
-        if (policy) data.default_policy = policy
-      } catch {
-        await this.readFailed(this.SECURITY_PATCH_FILE)
-        // security_patch.txt missing — leave default_policy unset
+      if (this.patchFile) {
+        try {
+          const spRaw = await file.read(this.SECURITY_PATCH_FILE)
+          const [globalPart, packageBlocks] = splitPackageBlocks(spRaw)
+          this.#packageBlocks = packageBlocks
+          const policy = parseSecurityPatch(globalPart)
+          if (policy) data.default_policy = policy
+        } catch {
+          await this.readFailed(this.SECURITY_PATCH_FILE)
+          // security_patch.txt missing — leave default_policy unset
+        }
       }
 
-      if (!data.default_policy) {
+      if (!data.default_policy && this.patchFile) {
         data.default_policy = { os_patch: 'no', vendor_patch: 'no', boot_patch: 'no' }
       }
     }
@@ -235,7 +260,7 @@ export class ConfigLegacy extends Config {
     }
 
     const policyNow = JSON.stringify(data.default_policy ?? null)
-    if (policyNow !== this.#readPolicy) {
+    if (this.patchFile && policyNow !== this.#readPolicy) {
       const globalPart = data.default_policy && !isNoOpPolicy(data.default_policy) ? serializeSecurityPatch(data.default_policy) : ''
       if (globalPart || this.#packageBlocks) {
         writeTasks.push(file.write(this.SECURITY_PATCH_FILE, [globalPart, this.#packageBlocks].filter(Boolean).join('\n\n')))

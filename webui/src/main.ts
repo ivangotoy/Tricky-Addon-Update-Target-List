@@ -116,6 +116,8 @@ const keybox = new Keybox(cli, config, fileSelector, snackbar)
 const keyboxRepo = new KeyboxRepo(keybox, history, snackbar)
 const mainMenuContainer = document.querySelector<HTMLElement>('.main-menu')!
 mainMenu.appendTo(mainMenuContainer)
+// a backend without default-policy fields (qwq233/TrickyStore) has no default policy entry
+if (config.policySchema.getFields('global').length === 0) document.getElementById('default-policy')?.remove()
 mainMenu.on('menu-open', () => appList.menuOpen = true)
 mainMenu.on('menu-close', () => appList.menuOpen = false)
 mainMenu.on('menu-refresh', async () => await appList.refresh())

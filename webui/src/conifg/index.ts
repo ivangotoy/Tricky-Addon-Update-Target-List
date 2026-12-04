@@ -11,6 +11,8 @@ export const cli = new Cli()
 // TrickyStore forks that keep target.txt + security_patch.txt whatever their versionCode: upstream's own fork test
 // (first config.ini support) on module.prop; matched against its values, so a stale config.ini never switches them to ini
 const TS_FORK_PATTERN = /James|beakthoven|JingMatrix/
+// qwq233/TrickyStore (module.prop author "5ec1cff, James Clef"): no leaf-hack mode, no security_patch.txt
+const QWQ233_AUTHOR = /James Clef/
 
 async function createConfig(tsInfo: Record<string, string>): Promise<Config> {
   const modId = tsInfo.id
@@ -23,7 +25,7 @@ async function createConfig(tsInfo: Record<string, string>): Promise<Config> {
     case ConfigIni.support(versionCode) && !TS_FORK_PATTERN.test(Object.values(tsInfo).join('\n')):
       return new ConfigIni(modId)         // config.ini
     default:
-      return new ConfigLegacy(modId)      // target.txt + security_patch.txt
+      return new ConfigLegacy(modId, !QWQ233_AUTHOR.test(tsInfo.author ?? ''))  // target.txt (+ security_patch.txt)
   }
 }
 
