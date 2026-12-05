@@ -13,8 +13,6 @@ elif [ -d "$OMK" ] && [ ! -e "$OMK/disable" ]; then
 elif [ -d "$TEES" ] && [ ! -e "$TEES/disable" ]; then
     RUNTIME="$TEES"
 fi
-# no runtime: post-fs-data.sh flagged this module (Magisk: the TA_utl remnant) for removal, keep it that way
-[ -n "$RUNTIME" ] || exit 0
 
 . "$MODPATH/common/manager.sh"
 

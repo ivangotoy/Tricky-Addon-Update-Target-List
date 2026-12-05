@@ -263,16 +263,6 @@ mkdir -p "$TS"; fake_module "$M"; mkdir -p "$M/webui"
 boot
 check "service.sh Magisk, runtime without its own WebUI: hidden copy without module.prop, TA_utl removed" \
     [ -d "$H" -a ! -e "$H/module.prop" -a ! -e "$M" -a -L "$TS/webroot" ]
-# runtime later disabled or removed (Magisk, hidden copy): post-fs-data.sh flags a TA_utl remnant for removal (its
-# uninstall.sh removes the hidden copy); service.sh, which the manager runs on its own, leaves that remnant alone
-for c in disabled removed; do
-    reset_root
-    mkdir -p "$TS"; fake_module "$M"; mkdir -p "$M/webui"
-    boot
-    [ "$c" = disabled ] && : > "$TS/disable" || rm -rf "$TS"
-    (export PATH="$STUBS:$PATH"; unset KSU APATCH; run_t 20 sh "$H/post-fs-data.sh"; run_t 30 sh "$H/service.sh") > "$W/boot.out" 2>&1
-    check "service.sh Magisk, runtime $c: the TA_utl remnant flagged by post-fs-data.sh is kept" [ -e "$M/remove" ]
-done
 # hotinstall.sh's own check (service.sh replaced by a stub that only makes its webroot link)
 reset_root
 mkdir -p "$TS"; fake_module "$M"; mkdir -p "$M/webui"
