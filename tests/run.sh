@@ -1,7 +1,8 @@
 #!/bin/sh
 # Dependency-free checks for the module scripts, the WebUI sources and the release patch.
 # Usage: TMPDIR=<scratch dir> sh tests/run.sh   (POSIX sh or busybox ash)
-# Checks that need python3/bash/node print SKIP when the tool is absent; TA_REQUIRE_TOOLS=1
+# Checks that need python3/bash/node print SKIP when the tool is absent (the node cases also when
+# node cannot load TypeScript); TA_REQUIRE_TOOLS=1
 # turns every SKIP into a failure.
 # Module scripts run from copies whose absolute device paths (/data/adb, /storage/emulated/0)
 # are rewritten into a throwaway root under TMPDIR, with stub commands first in PATH.
@@ -535,7 +536,11 @@ if have node; then
         ]
         process.exit(cases.every(([p, want]) => pick(p) === want) && min === 246 ? 0 : 1)' "$PAT" "$MIN"
     # real webui/src modules under node (tests/webui-node.mjs); each case gets an empty scratch root
+    # a node without type stripping (the release runner image) cannot load webui/src: those cases skip
+    printf 'const n: number = 1\nif (n !== 1) process.exit(1)\n' > "$W/probe.ts"
+    ts_ok=0; node "$W/probe.ts" > /dev/null 2>&1 && ts_ok=1
     wn() { # case description
+        [ "$ts_ok" = 1 ] || { sk "$2 (node cannot load TypeScript)"; return 0; }
         _r=$(mktemp -d "$W/wn.XXXXXX") && check "$2" node "$ROOT/tests/webui-node.mjs" "$SRC" "$_r" "$1"
     }
     wn module-visible "config.ts: runtime webroot = this module's link -> hidden, real directory -> visible (TEESimulator too)"
