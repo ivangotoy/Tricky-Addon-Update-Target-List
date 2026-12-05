@@ -9,7 +9,14 @@ TS_ID="tricky_store"
 OMK_ID="oh_my_keymint"
 TEES_ID="teesim"
 
-if [ -d "/data/adb/modules/$TS_ID" ] && [ ! -e "/data/adb/modules/$TS_ID/remove" ]; then
+# the runtime service.sh links into is the first one not disabled; a disabled one only when none is enabled
+ID=
+for id in "$TS_ID" "$OMK_ID" "$TEES_ID"; do
+    [ -d "/data/adb/modules/$id" ] && [ ! -e "/data/adb/modules/$id/disable" ] && [ ! -e "/data/adb/modules/$id/remove" ] && { ID=$id; break; }
+done
+if [ -n "$ID" ]; then
+    :
+elif [ -d "/data/adb/modules/$TS_ID" ] && [ ! -e "/data/adb/modules/$TS_ID/remove" ]; then
     ID=$TS_ID
 elif [ -d "/data/adb/modules/$OMK_ID" ] && [ ! -e "/data/adb/modules/$OMK_ID/remove" ]; then
     ID=$OMK_ID

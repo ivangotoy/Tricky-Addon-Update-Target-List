@@ -295,6 +295,16 @@ for c in link own; do
     check "action.sh Magisk, TEESimulator ($c webroot): WebUI opened with id $want, that module has the webroot" sh -c '
         grep -qxF "am start -n io.github.a13e300.ksuwebui/.WebUIActivity -e id $2" "$1" && [ -d "$3/$2/webroot" ]' sh "$LOG" "$want" "$FAKE/data/adb/modules"
 done
+# a disabled tricky_store next to an enabled runtime is not the runtime: the WebUI gets the id service.sh linked into
+reset_root
+mkdir -p "$TS" "$TEES"; : > "$TS/disable"
+fake_module "$M"; mkdir -p "$M/webui"
+boot
+[ -d "$M" ] && A="$M/action.sh" || A="$H/action.sh"
+: > "$LOG"
+(export PATH="$STUBS:$PATH"; run_t 20 sh "$A") > "$W/action.out" 2>&1
+check "action.sh Magisk, tricky_store disabled next to TEESimulator: WebUI opened with id teesim, that module has the webroot" sh -c '
+    grep -qxF "am start -n io.github.a13e300.ksuwebui/.WebUIActivity -e id teesim" "$1" && [ -d "$2/teesim/webroot" ]' sh "$LOG" "$FAKE/data/adb/modules"
 
 # downloads fail on HTTP errors and are bounded in time
 reset_root
