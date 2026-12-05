@@ -248,6 +248,29 @@ const CASES = {
     for (const v of ['2026-00-05', '2026-13-05', '2026-05-00', '2026-05-32', '20260505']) expect(`security_patch refuses ${v}`, ok('security_patch', v), false)
   },
 
+  // the boot hash dialog copies the hash into OhMyKeymint's vb_hash only when that field accepts it (OhMyKeymint refuses
+  // the whole config.toml otherwise); boot_hash itself is saved either way
+  async 'omk-boot-hash'() {
+    const { ConfigOhMyKeyMint } = await load('conifg/ohmykeymint/config_ohmykeymint.ts')
+    const { PropDialog } = await load('dialog/prop.ts')
+    const good = 'ab'.repeat(32)
+    mkdirSync(dev('/data/adb'), { recursive: true })
+    for (const [hash, want] of [['not-a-hash', 'auto'], ['ab'.repeat(64), 'auto'], [good, good]]) {
+      const c = new ConfigOhMyKeyMint()
+      c.set({ target: [], default_policy: { os_version: 'auto', security_patch: 'auto', vb_key: 'auto', vb_hash: 'auto' } })
+      const written = []
+      c.write = async () => { written.push(c.get('default_policy').vb_hash) }
+      // the dialog's own template and Save button (getElement) over stand-in elements
+      const els = new Map()
+      const el = (sel) => els.get(sel) ?? els.set(sel, { value: hash, addEventListener() {}, close() {} }).get(sel)
+      globalThis.document = { createElement: () => ({ content: { querySelector: el } }), querySelector: el }
+      new PropDialog({ setBootHash: async () => {} }, c, { show() {} }).getElement()
+      await el('#save-prop').onclick()
+      expect(`boot_hash for ${hash.slice(0, 12)}`, get('/data/adb/boot_hash').trim(), hash)
+      expect(`vb_hash for ${hash.slice(0, 12)}`, [c.get('default_policy').vb_hash, written], [want, want === 'auto' ? [] : [want]])
+    }
+  },
+
   // F68: a new target goes above the first [name.xml] keybox section of target.txt (TEESimulator before 4.0)
   async 'legacy-keybox-section'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')

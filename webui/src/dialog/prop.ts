@@ -3,6 +3,7 @@ import { i18n } from '../i18n'
 import { file } from '../file'
 import type { Cli } from '../cli'
 import { Config } from '../conifg/config'
+import type { TextFieldMeta } from '../conifg/config'
 import type { Snackbar } from '../snackbar/snackbar'
 import { applyDialogAnimation } from './animation'
 
@@ -112,7 +113,9 @@ export class PropDialog {
         await file.write(BOOT_HASH_PATH, hash)
         await this.#cli.setBootHash(hash)
 
-        if (this.#config.policySchema.getField('vb_hash')) {
+        // only a value the field accepts: OhMyKeymint refuses the whole config.toml for any other vb_hash
+        const vbHash = this.#config.policySchema.getField('vb_hash') as TextFieldMeta | undefined
+        if (vbHash && vbHash.validate(hash) === true) {
           const data = this.#config.get()
           const policy = data.default_policy ?? {}
           policy.vb_hash = hash
