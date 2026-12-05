@@ -78,6 +78,13 @@ EOF
 # the build step runs upstream code (pnpm install lifecycle scripts): no signing secrets there
 check "module-release.yml passes no SIGN_* secrets" [ "$(grep -c 'SIGN_' "$ROOT/.forgejo/workflows/module-release.yml")" = 0 ]
 check "module-release.yml still builds via module-ci.sh build" grep -qF 'bash src/.forgejo/module-ci.sh build src' "$ROOT/.forgejo/workflows/module-release.yml"
+# the release build runs this suite first, so a red check publishes nothing
+check "module-ci.conf build() runs tests/run.sh before the build" awk '
+    /^build\(\) \{/ { b = 1; next }
+    b && /sh tests\/run\.sh/ { t = NR }
+    b && /pnpm build/ { p = NR }
+    b && /^}/ { b = 0 }
+    END { exit !(t && p && t < p) }' "$ROOT/.forgejo/module-ci.conf"
 check "module-ci.conf patches exactly 4 strings" [ "$(grep -c '^    ("' "$ROOT/.forgejo/module-ci.conf")" = 4 ]
 
 # ---------------------------------------------------------------- release_files (zip sha256 into update.json)
