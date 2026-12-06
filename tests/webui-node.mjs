@@ -271,6 +271,24 @@ const CASES = {
     }
   },
 
+  // the typed boot hash reaches resetprop as one literal argument: the root shell expands nothing in it
+  async 'boot-hash-shell'() {
+    const { Cli } = await load('cli.ts')
+    const bin = join(root, 'bin')
+    const log = join(root, 'resetprop.log')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'resetprop'), `#!/bin/sh\n[ "$1" = -n ] && printf '%s\\n' "$3" >> '${log}'\nexit 0\n`, { mode: 0o755 })
+    process.env.PATH = `${bin}:${process.env.PATH}`
+    mkdirSync(dev('/data/adb'), { recursive: true })
+    const cli = new Cli()
+    const values = ['$(touch /data/adb/injected)', 'ab'.repeat(32), 'a"b `echo x` $HOME \'c\'']
+    const errors = []
+    for (const v of values) await cli.setBootHash(v).catch(e => errors.push(e.message))
+    if (existsSync(dev('/data/adb/injected'))) fail('boot hash ran as a shell command')
+    expect('errors', errors, [])
+    expect('vbmeta.digest values', readFileSync(log, 'utf8').split('\n').slice(1, 3), values.slice(1))
+  },
+
   // F68: a new target goes above the first [name.xml] keybox section of target.txt (TEESimulator before 4.0)
   async 'legacy-keybox-section'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')

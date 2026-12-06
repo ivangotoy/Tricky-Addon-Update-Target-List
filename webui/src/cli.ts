@@ -207,8 +207,10 @@ export class Cli {
 
   async setBootHash(hash: string): Promise<void> {
     const managerPath = await this.getManagerPath()
+    // typed text: one single-quoted word, nothing in it is expanded by the root shell
+    const quoted = `'${hash.replace(/'/g, "'\\''")}'`
     const result = await exec(`
-      resetprop -n ro.boot.vbmeta.digest "${hash}"
+      resetprop -n ro.boot.vbmeta.digest ${quoted}
       resetprop -c $(resetprop -Z ro.boot.vbmeta.digest) >/dev/null 2>&1 || true
       resetprop -c >/dev/null 2>&1 || true`,
       { env: { PATH: `$PATH:${managerPath}` } })
