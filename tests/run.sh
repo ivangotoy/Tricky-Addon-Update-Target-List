@@ -558,6 +558,7 @@ if have node; then
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
     wn omk-grammar "config_ohmykeymint.ts: os_version 0-99 and real patch dates only, as OhMyKeymint loads them (F67)"
     wn omk-boot-hash "dialog/prop.ts: the boot hash goes into OhMyKeymint vb_hash only when that field accepts it"
+    wn policy-button-style "dialog.scss styles the element PolicyEditor renders for a schema button and its variant (TEESimulator delete profile: error)"
     wn boot-hash-shell "cli.ts setBootHash: the typed boot hash reaches resetprop as one literal argument, nothing expanded"
     wn legacy-keybox-section "config_legacy.ts: a new target goes above the first [name.xml] keybox section (F68)"
     wn qwq233-fork "qwq233 TrickyStore (author 5ec1cff, James Clef): no leaf-hack mode, no security_patch.txt editor or write; other runtimes unchanged (OD2)"

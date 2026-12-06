@@ -289,6 +289,26 @@ const CASES = {
     expect('vbmeta.digest values', readFileSync(log, 'utf8').split('\n').slice(1, 3), values.slice(1))
   },
 
+  // the button a schema field renders (TEESimulator delete_profile, variant error) is the element dialog.scss styles:
+  // the tag PolicyEditor.html() emits has a `<tag>.full-width-button` block with an `&.<variant>` rule in it
+  async 'policy-button-style'() {
+    const { PolicyEditor } = await load('app_list/policy.ts')
+    const { ConfigTeeSimulator } = await load('conifg/teesimulator/config_teesimulator.ts')
+    const html = PolicyEditor.html(new ConfigTeeSimulator().policySchema, 'global')
+    const m = html.match(/<([a-z-]+) class="full-width-button policy-delete_profile ([a-z]+)"/)
+    if (!m) fail(`no delete_profile button with a variant in ${JSON.stringify(html.slice(0, 200))}`)
+    const [, tag, variant] = m
+    const scss = readFileSync(join(srcDir, 'dialog/dialog.scss'), 'utf8')
+    const start = scss.indexOf(`${tag}.full-width-button {`)
+    if (start === -1) fail(`dialog.scss has no ${tag}.full-width-button block for the rendered <${tag}>`)
+    let depth = 0, end = start
+    for (let i = scss.indexOf('{', start); i < scss.length; i++) {
+      if (scss[i] === '{') depth++
+      else if (scss[i] === '}' && --depth === 0) { end = i; break }
+    }
+    if (!scss.slice(start, end).includes(`&.${variant} {`)) fail(`${tag}.full-width-button has no &.${variant} rule`)
+  },
+
   // F68: a new target goes above the first [name.xml] keybox section of target.txt (TEESimulator before 4.0)
   async 'legacy-keybox-section'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
