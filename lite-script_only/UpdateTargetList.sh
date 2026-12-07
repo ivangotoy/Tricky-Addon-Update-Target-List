@@ -52,7 +52,11 @@ for app in $ADDITION; do
         echo "$app" >> /data/adb/tricky_store/target.txt.tmp
     fi
 done
-mv -f /data/adb/tricky_store/target.txt.tmp /data/adb/tricky_store/target.txt
+mv -f /data/adb/tricky_store/target.txt.tmp /data/adb/tricky_store/target.txt || {
+    rm -f /data/adb/tricky_store/target.txt.tmp
+    echo "! target.txt could not be written"
+    exit 1
+}
 
 echo " "
 echo "- All done!"

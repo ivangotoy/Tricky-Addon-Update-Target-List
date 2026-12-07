@@ -363,6 +363,10 @@ check "lite script: target.txt = user apps minus excludes plus additions" \
 check "lite script: no temp file left" [ ! -e "$TT.tmp" ]
 (export PATH="$LB:$PATH" PM_EMPTY=1; run_t 20 sh "$W/lite.sh") > "$W/lite.out" 2>&1
 check "lite script: no user apps -> additions only, no blank line" [ "$(grep -c '^$' "$TT")" = 0 -a "$(wc -l < "$TT")" -eq 6 ]
+rm -rf "$FAKE/data/adb/tricky_store"
+(export PATH="$LB:$PATH"; run_t 20 sh "$W/lite.sh") > "$W/lite.out" 2>&1
+r=$?
+check "lite script: target.txt cannot be written -> exit 1, no 'All done'" [ "$r" != 0 -a "$(grep -c 'All done' "$W/lite.out")" = 0 ]
 
 # ---------------------------------------------------------------- WebUI sources
 SRC="$ROOT/webui/src"
