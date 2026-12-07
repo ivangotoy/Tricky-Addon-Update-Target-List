@@ -344,6 +344,15 @@ for has in .ui.webui.activity.NewProcessWebUIActivity .ui.activity.webui.WebUIAc
     check "action.sh WebUI X with $has: that activity started with MODULE_ID and MOD_ID, nothing after it" sh -c '
         [ "$(grep "^am start -n com.dergoogler.mmrl.wx/" "$1" | tail -n 1)" = "am start -n com.dergoogler.mmrl.wx/$2 -e MODULE_ID TA_utl -e MOD_ID TA_utl" ]' sh "$LOG" "$has"
 done
+# none of the known activities exists (am prints Error for each): no success line, exit 1
+reset_root
+mkdir -p "$FAKE/data/adb/modules/tricky_store"
+fake_module "$M"
+: > "$LOG"
+(export PATH="$WX:$PATH" WX_HAS=.ui.example.MissingActivity; run_t 20 sh "$M/action.sh") > "$W/action.out" 2>&1
+r=$?
+check "action.sh WebUI X without a known activity: all three tried, exit 1, no success line" \
+    [ "$r" != 0 -a "$(grep -c '^am start -n com.dergoogler.mmrl.wx/' "$LOG")" = 3 -a "$(grep -c 'launched successfully' "$W/action.out")" = 0 ]
 
 # lite script: target.txt is replaced only when pm list packages succeeded
 LB="$W/litebin"; mkdir -p "$LB"

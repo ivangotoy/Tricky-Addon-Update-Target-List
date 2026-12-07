@@ -43,9 +43,11 @@ if pm path io.github.a13e300.ksuwebui >/dev/null 2>&1; then
 elif pm path com.dergoogler.mmrl.wx > /dev/null 2>&1; then
     echo "- Launching WebUI in WebUI X..."
     # the activity was renamed across WebUI X releases (current name first); am prints "Error" for a missing one
+    launched=
     for activity in .ui.webui.activity.NewProcessWebUIActivity .ui.webui.WebUIActivity .ui.activity.webui.WebUIActivity; do
-        am start -n "com.dergoogler.mmrl.wx/$activity" -e MODULE_ID "$ID" -e MOD_ID "$ID" 2>&1 | grep -q "Error" || break
+        am start -n "com.dergoogler.mmrl.wx/$activity" -e MODULE_ID "$ID" -e MOD_ID "$ID" 2>&1 | grep -q "Error" || { launched=1; break; }
     done
+    [ -n "$launched" ] || { echo "! WebUI X has none of the known WebUI activities"; exit 1; }
 else
     echo "! No WebUI app found"
     manual_download "- Please download and install KSUWebUIStandalone from its releases page."
