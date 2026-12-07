@@ -529,6 +529,21 @@ check "conifg/index.ts: fork pattern -> legacy whatever files exist, else versio
 # OD2: the default-policy menu entry goes when the backend has no default-policy fields (qwq233/TrickyStore)
 check "main.ts removes the default-policy menu entry for a backend without global policy fields" \
     grep -qF "if (config.policySchema.getFields('global').length === 0) document.getElementById('default-policy')?.remove()" "$SRC/main.ts"
+# theme.scss: the light (:root) and dark blocks take each --md-sys-color-* from the same manager colour variable
+# (KernelSU's colors.css names: primary, onPrimary, secondaryContainer, onSecondaryContainer, ...)
+cat > "$W/theme.awk" <<'EOF'
+/@media/ { dark = 1 }
+/^ *--md-sys-color-[a-z-]+: var\(--[A-Za-z-]+,/ {
+    split($0, a, /[:(,]/); name = a[1]; gsub(/ /, "", name)
+    if (dark) d[name] = a[3]; else l[name] = a[3]
+}
+END {
+    n = 0
+    for (k in l) { if (!(k in d)) continue; n++; if (l[k] != d[k]) { print "     " k ": light " l[k] ", dark " d[k]; bad = 1 } }
+    exit (bad || n < 30)
+}
+EOF
+check "theme.scss: light and dark blocks read the same manager colour variable for every --md-sys-color-*" awk -f "$W/theme.awk" "$SRC/theme.scss"
 if have node; then
     # replay the decision with the real pattern and the real ConfigIni.support threshold
     PAT=$(sed -n 's|^const TS_FORK_PATTERN = \(/.*/\)$|\1|p' "$IDX")
