@@ -289,6 +289,43 @@ const CASES = {
     expect('vbmeta.digest values', readFileSync(log, 'utf8').split('\n').slice(1, 3), values.slice(1))
   },
 
+  // the boot hash the dialog sets live is the one module/prop.sh applies from the saved boot_hash at the next boot
+  // (comment lines, whitespace, upper case as loaded by show()); a plain hash is saved and set exactly as typed
+  async 'boot-hash-live'() {
+    const { Cli } = await load('cli.ts')
+    const { ConfigOhMyKeyMint } = await load('conifg/ohmykeymint/config_ohmykeymint.ts')
+    const { PropDialog } = await load('dialog/prop.ts')
+    const bin = join(root, 'bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'resetprop'), '#!/bin/sh\n[ "$1" = -n ] && [ "$2" = ro.boot.vbmeta.digest ] && printf \'%s\' "$3" > "$RP_LOG"\nexit 0\n', { mode: 0o755 })
+    process.env.PATH = `${bin}:${process.env.PATH}`
+    mkdirSync(dev('/data/adb'), { recursive: true })
+    put('/data/adb/disable_prop_handler', '')
+    const propSh = join(root, 'prop.sh')
+    writeFileSync(propSh, dev(readFileSync(join(srcDir, '../../module/prop.sh'), 'utf8')))
+    const hex = 'ab'.repeat(32)
+    const cases = [hex, 'AB'.repeat(32), `${'ab'.repeat(16)}\n${'ab'.repeat(16)}`, `${'ab'.repeat(16)} ${'cd'.repeat(16)}`,
+      `# device A\n${hex}`, '# comment only']
+    const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null)
+    for (const [i, typed] of cases.entries()) {
+      const c = new ConfigOhMyKeyMint()
+      c.set({ target: [], default_policy: { os_version: 'auto', security_patch: 'auto', vb_key: 'auto', vb_hash: 'auto' } })
+      c.write = async () => {}
+      const els = new Map()
+      const el = (sel) => els.get(sel) ?? els.set(sel, { value: typed, addEventListener() {}, close() {} }).get(sel)
+      globalThis.document = { createElement: () => ({ content: { querySelector: el } }), querySelector: el }
+      process.env.RP_LOG = join(root, `live${i}`)
+      new PropDialog(new Cli(), c, { show() {} }).getElement()
+      await el('#save-prop').onclick()
+      if (typed === hex) expect('boot_hash file of a plain hash', get('/data/adb/boot_hash'), `${hex}\n`)
+      const r = spawnSync('sh', [propSh], { encoding: 'utf8', env: { ...process.env, RP_LOG: join(root, `boot${i}`) } })
+      if (r.status !== 0) fail(`prop.sh exit ${r.status}: ${r.stderr}`)
+      const boot = read(join(root, `boot${i}`))
+      expect(`live value for ${JSON.stringify(typed.slice(0, 20))}`, read(join(root, `live${i}`)), boot)
+      expect(`vb_hash for ${JSON.stringify(typed.slice(0, 20))}`, c.get('default_policy').vb_hash, boot ?? 'auto')
+    }
+  },
+
   // the button a schema field renders (TEESimulator delete_profile, variant error) is the element dialog.scss styles:
   // the tag PolicyEditor.html() emits has a `<tag>.full-width-button` block with an `&.<variant>` rule in it
   async 'policy-button-style'() {

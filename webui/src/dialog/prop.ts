@@ -9,6 +9,9 @@ import { applyDialogAnimation } from './animation'
 
 const BOOT_HASH_PATH = '/data/adb/boot_hash'
 const DISABLE_PROP_HANDLER_PATH = '/data/adb/disable_prop_handler'
+// the value module/prop.sh applies from boot_hash at boot (grep -v '^#' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+const bootHashValue = (text: string) => text.split('\n').filter(line => !line.startsWith('#')).join('')
+  .replace(/[ \t\n\v\f\r]/g, '').replace(/[A-Z]/g, c => c.toLowerCase())
 
 export class PropDialog {
   #dialog: MdDialog | null = null
@@ -111,14 +114,16 @@ export class PropDialog {
 
       if (hash) {
         await file.write(BOOT_HASH_PATH, hash)
-        await this.#cli.setBootHash(hash)
+        // live now what the boot applies from the file (comment lines, whitespace and case as prop.sh treats them)
+        const live = bootHashValue(hash)
+        if (live) await this.#cli.setBootHash(live)
 
         // only a value the field accepts: OhMyKeymint refuses the whole config.toml for any other vb_hash
         const vbHash = this.#config.policySchema.getField('vb_hash') as TextFieldMeta | undefined
-        if (vbHash && vbHash.validate(hash) === true) {
+        if (vbHash && live && vbHash.validate(live) === true) {
           const data = this.#config.get()
           const policy = data.default_policy ?? {}
-          policy.vb_hash = hash
+          policy.vb_hash = live
           data.default_policy = policy
           await this.#config.write()
         }
