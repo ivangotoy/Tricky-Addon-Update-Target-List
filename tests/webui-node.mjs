@@ -326,6 +326,49 @@ const CASES = {
     }
   },
 
+  // a directory the file selector cannot enter is not listed with the contents of the shell's working directory
+  async 'file-selector-cd'() {
+    class FakeEl {
+      #html = ''
+      children = []
+      classList = new FakeClassList()
+      style = {}
+      get innerHTML() { return this.#html }
+      set innerHTML(v) { this.#html = v; this.children = [] }
+      appendChild(c) { this.children.push(c) }
+      querySelector(sel) { return els(sel) }
+      scrollTo() {}
+      show() {}
+      close() {}
+      getOpenAnimation() { return {} }
+      getCloseAnimation() { return {} }
+    }
+    let map = new Map()
+    const els = (sel) => map.get(sel) ?? map.set(sel, new FakeEl()).get(sel)
+    globalThis.document = { createElement: (tag) => (tag === 'template' ? { content: { querySelector: els } } : new FakeEl()) }
+    const { FileSelector } = await load('file_selector/file_selector.ts')
+    const listed = async () => {
+      map = new Map()
+      const fs = new FileSelector()
+      fs.appendTo({ appendChild() {} })
+      fs.getFileContent('xml')
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return els('.file-list').children.map(c => (c.innerHTML.match(/<span>([^<]*)<\/span>/) ?? [])[1]).filter(n => n && n !== '..')
+    }
+    const cwd = join(root, 'cwd')
+    mkdirSync(join(cwd, 'shell-cwd-entry'), { recursive: true })
+    process.chdir(cwd)
+    mkdirSync(dev('/storage/emulated/0/Download/sub'), { recursive: true })
+    expect('Download listed', await listed(), ['sub'])
+    rmSync(dev('/storage/emulated/0/Download'), { recursive: true })
+    // the selector logs the failed listing; the runner reports a failing case through console.error
+    const logError = console.error
+    console.error = () => {}
+    let missing
+    try { missing = await listed() } finally { console.error = logError }
+    expect('missing Download listed', missing, [])
+  },
+
   // the button a schema field renders (TEESimulator delete_profile, variant error) is the element dialog.scss styles:
   // the tag PolicyEditor.html() emits has a `<tag>.full-width-button` block with an `&.<variant>` rule in it
   async 'policy-button-style'() {

@@ -162,7 +162,7 @@ export class FileSelector {
     }
 
     const result = await exec(`
-      cd ${shellQuote(path)}
+      cd ${shellQuote(path)} &&
       for f in *; do
         [ -d "$f" ] && echo "d|$f" || { [[ "$f" == *.${this.#fileType} ]] && echo "f|$f"; }
       done | sort

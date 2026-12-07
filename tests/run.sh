@@ -576,6 +576,7 @@ if have node; then
     wn policy-button-style "dialog.scss styles the element PolicyEditor renders for a schema button and its variant (TEESimulator delete profile: error)"
     wn boot-hash-shell "cli.ts setBootHash: the typed boot hash reaches resetprop as one literal argument, nothing expanded"
     wn boot-hash-live "dialog/prop.ts: the boot hash set live is the value module/prop.sh applies from the saved boot_hash"
+    wn file-selector-cd "file_selector.ts: a directory it cannot enter is not listed with the shell's working directory"
     wn legacy-keybox-section "config_legacy.ts: a new target goes above the first [name.xml] keybox section (F68)"
     wn qwq233-fork "qwq233 TrickyStore (author 5ec1cff, James Clef): no leaf-hack mode, no security_patch.txt editor or write; other runtimes unchanged (OD2)"
     wn legacy-grammar "config_legacy.ts: patch fields accept the documented values and today, 14 characters (F53/F56/F66)"
