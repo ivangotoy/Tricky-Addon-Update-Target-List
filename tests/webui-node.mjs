@@ -91,6 +91,30 @@ const teesProblems = (cfg) => {
   if (profiles.filter(([, p]) => p.autoIncludeNewApps === true).length > 1) out.push('two autoIncludeNewApps')
   return out
 }
+// stand-in DOM for FileSelector: one fake element per selector (reset() starts a fresh set), list items as appended
+const selectorDom = () => {
+  class FakeEl {
+    #html = ''
+    children = []
+    classList = new FakeClassList()
+    style = {}
+    get innerHTML() { return this.#html }
+    set innerHTML(v) { this.#html = v; this.children = [] }
+    appendChild(c) { this.children.push(c) }
+    querySelector(sel) { return els(sel) }
+    scrollTo() {}
+    show() {}
+    close() {}
+    getOpenAnimation() { return {} }
+    getCloseAnimation() { return {} }
+  }
+  let map = new Map()
+  const els = (sel) => map.get(sel) ?? map.set(sel, new FakeEl()).get(sel)
+  globalThis.document = { createElement: (tag) => (tag === 'template' ? { content: { querySelector: els } } : new FakeEl()) }
+  return { els, reset: () => { map = new Map() } }
+}
+// the name a file list item shows
+const itemName = (item) => (item.innerHTML.match(/<span>([^<]*)<\/span>/) ?? [])[1]
 const SP = '/data/adb/tricky_store/security_patch.txt'
 const TEE = '/data/adb/teesim/config.json'
 
@@ -328,35 +352,18 @@ const CASES = {
 
   // a directory the file selector cannot enter is not listed with the contents of the shell's working directory
   async 'file-selector-cd'() {
-    class FakeEl {
-      #html = ''
-      children = []
-      classList = new FakeClassList()
-      style = {}
-      get innerHTML() { return this.#html }
-      set innerHTML(v) { this.#html = v; this.children = [] }
-      appendChild(c) { this.children.push(c) }
-      querySelector(sel) { return els(sel) }
-      scrollTo() {}
-      show() {}
-      close() {}
-      getOpenAnimation() { return {} }
-      getCloseAnimation() { return {} }
-    }
-    let map = new Map()
-    const els = (sel) => map.get(sel) ?? map.set(sel, new FakeEl()).get(sel)
-    globalThis.document = { createElement: (tag) => (tag === 'template' ? { content: { querySelector: els } } : new FakeEl()) }
+    const { els, reset } = selectorDom()
     const { FileSelector } = await load('file_selector/file_selector.ts')
     let fs
     const listed = async (sameSelector = false) => {
       if (!sameSelector) {
-        map = new Map()
+        reset()
         fs = new FileSelector()
         fs.appendTo({ appendChild() {} })
       }
       fs.getFileContent('xml')
       await new Promise(resolve => setTimeout(resolve, 100))
-      return els('.file-list').children.map(c => (c.innerHTML.match(/<span>([^<]*)<\/span>/) ?? [])[1]).filter(n => n && n !== '..')
+      return els('.file-list').children.map(itemName).filter(n => n && n !== '..')
     }
     const cwd = join(root, 'cwd')
     mkdirSync(join(cwd, 'shell-cwd-entry'), { recursive: true })
@@ -378,6 +385,29 @@ const CASES = {
     let stale
     try { stale = await listed(true) } finally { console.error = logError }
     expect('missing Download listed on the same selector', stale, [])
+  },
+
+  // the root shell of KernelSU's exec is /system/bin/sh, mksh started as sh, whose echo expands backslash escapes (reproduced
+  // with bash -O xpg_echo): a file name holding a backslash is listed and opened under its real name
+  async 'file-selector-backslash'() {
+    const { els } = selectorDom()
+    globalThis.__taExec = async (command) => {
+      const r = spawnSync('bash', ['-O', 'xpg_echo', '-c', dev(command)], { encoding: 'utf8' })
+      return { errno: r.status ?? 1, stdout: r.stdout, stderr: r.stderr }
+    }
+    const { FileSelector } = await load('file_selector/file_selector.ts')
+    const name = 'backup\\new_keybox.xml'
+    put(`/storage/emulated/0/Download/${name}`, 'keybox content\n')
+    put('/storage/emulated/0/Download/plain.xml', 'plain\n')
+    const fs = new FileSelector()
+    fs.appendTo({ appendChild() {} })
+    const picked = fs.getFileContent('xml')
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const items = els('.file-list').children
+    const names = items.map(itemName)
+    expect('listed', names.filter(n => n !== '..').sort(), [name, 'plain.xml'].sort())
+    items[names.indexOf(name)].onclick()
+    expect('picked content', await picked, 'keybox content\n')
   },
 
   // the button a schema field renders (TEESimulator delete_profile, variant error) is the element dialog.scss styles:

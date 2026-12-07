@@ -590,6 +590,9 @@ if have node; then
     wn boot-hash-shell "cli.ts setBootHash: the typed boot hash reaches resetprop as one literal argument, nothing expanded"
     wn boot-hash-live "dialog/prop.ts: the boot hash set live is the value module/prop.sh applies from the saved boot_hash"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
+    # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)
+    if have bash; then wn file-selector-backslash "file_selector.ts: a file name with a backslash is listed and opened as it is under an echo that expands escapes"
+    else sk "file_selector.ts backslash file name case (no bash)"; fi
     wn legacy-keybox-section "config_legacy.ts: a new target goes above the first [name.xml] keybox section (F68)"
     wn qwq233-fork "qwq233 TrickyStore (author 5ec1cff, James Clef): no leaf-hack mode, no security_patch.txt editor or write; other runtimes unchanged (OD2)"
     wn legacy-grammar "config_legacy.ts: patch fields accept the documented values and today, 14 characters (F53/F56/F66)"
