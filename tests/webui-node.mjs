@@ -347,10 +347,13 @@ const CASES = {
     const els = (sel) => map.get(sel) ?? map.set(sel, new FakeEl()).get(sel)
     globalThis.document = { createElement: (tag) => (tag === 'template' ? { content: { querySelector: els } } : new FakeEl()) }
     const { FileSelector } = await load('file_selector/file_selector.ts')
-    const listed = async () => {
-      map = new Map()
-      const fs = new FileSelector()
-      fs.appendTo({ appendChild() {} })
+    let fs
+    const listed = async (sameSelector = false) => {
+      if (!sameSelector) {
+        map = new Map()
+        fs = new FileSelector()
+        fs.appendTo({ appendChild() {} })
+      }
       fs.getFileContent('xml')
       await new Promise(resolve => setTimeout(resolve, 100))
       return els('.file-list').children.map(c => (c.innerHTML.match(/<span>([^<]*)<\/span>/) ?? [])[1]).filter(n => n && n !== '..')
@@ -367,6 +370,14 @@ const CASES = {
     let missing
     try { missing = await listed() } finally { console.error = logError }
     expect('missing Download listed', missing, [])
+    // a failed listing on a selector that listed before does not leave the earlier entries under the new path
+    mkdirSync(dev('/storage/emulated/0/Download/sub'), { recursive: true })
+    expect('Download listed again', await listed(), ['sub'])
+    rmSync(dev('/storage/emulated/0/Download'), { recursive: true })
+    console.error = () => {}
+    let stale
+    try { stale = await listed(true) } finally { console.error = logError }
+    expect('missing Download listed on the same selector', stale, [])
   },
 
   // the button a schema field renders (TEESimulator delete_profile, variant error) is the element dialog.scss styles:

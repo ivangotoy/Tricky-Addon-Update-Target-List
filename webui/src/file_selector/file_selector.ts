@@ -217,6 +217,7 @@ export class FileSelector {
       }
     } else {
       console.error('Error listing files:', result.stderr)
+      this.#fileList.innerHTML = ''
       if (!skipAnimation) {
         this.#fileList.classList.remove('switching')
       }
