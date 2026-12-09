@@ -9,7 +9,8 @@ on:
 
 jobs:
   release:
-    runs-on: kernelsu-ci
+    # runner without the Android SDK and Gradle cache mounts: build() needs neither (tests, python3, pnpm, zip)
+    runs-on: kernelsu-ci-plain
     timeout-minutes: 170
     steps:
       # the dispatched commit, also when main has moved since: the root half of the build and
