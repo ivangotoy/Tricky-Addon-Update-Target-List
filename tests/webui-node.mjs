@@ -569,7 +569,27 @@ const CASES = {
     bar.show()
     expect('history pushes', pushed, ['search'])
   },
+
+  // the keybox repo is a third-party site; inside the manager WebView every frame (iframes too) gets
+  // the root bridge, so the menu entry opens it in the browser through linkRedirect and builds no iframe
+  async 'keybox-repo-browser'() {
+    const { KeyboxRepo } = await load('keybox/repo/repo.ts')
+    const { KEYBOX_REPO_URL } = await load('constant.ts')
+    const created = []
+    const el = () => ({ className: '', style: {}, classList: new FakeClassList('hidden'), setAttribute() {}, addEventListener() {}, appendChild() {}, replaceChild() {}, querySelector: () => el(), contentWindow: null })
+    globalThis.document = { createElement: (tag) => { created.push(tag); return tag === 'template' ? { content: { querySelector: () => el() } } : el() } }
+    globalThis.window = { addEventListener() {}, setInterval: () => 0, clearInterval() {} }
+    const redirected = []
+    const cli = { linkRedirect: async (url) => { redirected.push(url) } }
+    const history = { push() {}, consume() {} }
+    const repo = new KeyboxRepo(cli, history, { show() {} })
+    if (typeof repo.appendTo === 'function') repo.appendTo({ appendChild() {} })
+    repo.show()
+    expect('iframes created', created.filter(t => t === 'iframe').length, 0)
+    expect('opened in the browser', redirected, [`${KEYBOX_REPO_URL}/en`])
+  },
 }
+
 
 const run = CASES[caseName] ?? (() => fail(`unknown case ${caseName}`))
 try {

@@ -113,7 +113,7 @@ function float(hide: boolean): void {
 // Main Menu events
 const mainMenu = new MainMenu()
 const keybox = new Keybox(cli, config, fileSelector, snackbar)
-const keyboxRepo = new KeyboxRepo(keybox, history, snackbar)
+const keyboxRepo = new KeyboxRepo(cli)
 const mainMenuContainer = document.querySelector<HTMLElement>('.main-menu')!
 mainMenu.appendTo(mainMenuContainer)
 // a backend without default-policy fields (qwq233/TrickyStore) has no default policy entry
@@ -182,7 +182,6 @@ const dialogController = new DialogController(cli, config, updateManager, snackb
 const dialogContent = document.querySelector<HTMLElement>('.dialog-content')!
 fileSelector.appendTo(dialogContent)
 keybox.appendTo(dialogContent)
-keyboxRepo.appendTo(dialogContent)
 appList.appendTo(dialogContent)
 keybox.custom.renderEntries()
 dialogController.appendAll(dialogContent)

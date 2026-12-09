@@ -448,13 +448,13 @@ check "cli.ts linkRedirect: http(s) only, single-quoted for the shell" \
 # window.open in a manager WebView without a navigation guard loads the page in that WebView, next to the
 # root bridge: the am start fallbacks open a window only on the dev server
 check "window.open only behind import.meta.env.DEV (cli.ts linkRedirect, bootstrap.ts)" sh -c '
-    [ "$(grep -rn "window\.open(" "$1" | grep -v "keybox/repo/" | grep -cv "errno !== 0 && import\.meta\.env\.DEV) window\.open(")" = 0 ] &&
+    [ "$(grep -rn "window\.open(" "$1" | grep -cv "errno !== 0 && import\.meta\.env\.DEV) window\.open(")" = 0 ] &&
     [ "$(grep -c "errno !== 0 && import\.meta\.env\.DEV) window\.open(" "$1/cli.ts" "$1/bootstrap.ts" | grep -c ":1\$")" = 2 ]' sh "$SRC"
-# remote fetches (update.json, changelog, guide, exclude list, custom keybox providers, keybox repo download) end after 30 s instead of
+# remote fetches (update.json, changelog, guide, exclude list, custom keybox providers) end after 30 s instead of
 # leaving a spinner or a dialog waiting forever; bundled ./locales reads and the unused locale hot-update are not network
-check "every live remote fetch() has AbortSignal.timeout (10 in update.ts, app_list.ts, dialog/i18n.ts, custom.ts, keybox repo)" sh -c '
-    cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts keybox/repo/repo.ts | grep -vF -e "fetch('"'"'./locales/" -e "fetch(url)" -e "fetch(mirrorUrl)")
-    [ "$(printf "%s\n" "$L" | grep -c "AbortSignal\.timeout(30000) })")" = 10 ] && [ "$(printf "%s\n" "$L" | grep -cv "AbortSignal\.timeout(")" = 0 ]' sh "$SRC"
+check "every live remote fetch() has AbortSignal.timeout (9 in update.ts, app_list.ts, dialog/i18n.ts, custom.ts)" sh -c '
+    cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts | grep -vF -e "fetch('"'"'./locales/" -e "fetch(url)" -e "fetch(mirrorUrl)")
+    [ "$(printf "%s\n" "$L" | grep -c "AbortSignal\.timeout(30000) })")" = 9 ] && [ "$(printf "%s\n" "$L" | grep -cv "AbortSignal\.timeout(")" = 0 ]' sh "$SRC"
 # target.txt entries may carry a mode suffix (pkg! / pkg?): select-from-denylist must not add a second plain line
 check "app_list.ts fetchDenyList skips packages already targeted with a suffix" \
     sh -c 'grep -A6 "async fetchDenyList(): Promise<void> {" "$1" | grep -qF "if (!target.some(t => stripSuffix(t) === pkg)) this.#config.push('"'"'target'"'"', pkg)"' sh "$SRC/app_list/app_list.ts"
@@ -589,6 +589,7 @@ if have node; then
     wn policy-button-style "dialog.scss styles the element PolicyEditor renders for a schema button and its variant (TEESimulator delete profile: error)"
     wn boot-hash-shell "cli.ts setBootHash: the typed boot hash reaches resetprop as one literal argument, nothing expanded"
     wn boot-hash-live "dialog/prop.ts: the boot hash set live is the value module/prop.sh applies from the saved boot_hash"
+    wn keybox-repo-browser "keybox/repo/repo.ts: the third-party keybox repo opens in the browser, never framed next to the root bridge"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
     # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)
     if have bash; then wn file-selector-backslash "file_selector.ts: a file name with a backslash is listed and opened as it is under an echo that expands escapes"
