@@ -106,11 +106,12 @@ export class Cli {
 
   async downloadFile(url: string, destPath: string): Promise<void> {
     assertSpawnArgs([url, destPath])
+    // root runs these: no app-writable directory (such as an app's own bin) in their PATH
     const managerPath = await this.getManagerPath()
     return new Promise((resolve, reject) => {
       const tryCurl = () => {
         const curl = spawn('curl', ['-f', '--connect-timeout', '10', '--max-time', '300', '-L', '-s', '-o', destPath, url],
-          { env: { PATH: `$PATH:${managerPath}:/data/data/com.termux/files/usr/bin` }})
+          { env: { PATH: `$PATH:${managerPath}` }})
         curl.on('exit', (code) => {
           if (code === 0) resolve()
           else tryWget()
@@ -119,7 +120,7 @@ export class Cli {
       }
       const tryWget = () => {
         const wget = spawn('busybox', ['wget', '-T', '10', '--no-check-certificate', '-qO', destPath, url],
-          { env: { PATH: `$PATH:${managerPath}:/data/data/com.termux/files/usr/bin` }})
+          { env: { PATH: `$PATH:${managerPath}` }})
         wget.on('exit', (code) => {
           if (code === 0) resolve()
           else reject(new Error(`downloadFile failed: wget exit(${code})`))

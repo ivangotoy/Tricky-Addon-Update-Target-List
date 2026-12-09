@@ -19,7 +19,10 @@ const STUBS = {
 export const io = { support: false }
 export function isKsuWebui() { return true }
 export function exec(command) { return globalThis.__taExec(command) }
-export function spawn() { throw new Error('spawn is not stubbed') }
+export function spawn(command, args, options) {
+  if (!globalThis.__taSpawn) throw new Error('spawn is not stubbed')
+  return globalThis.__taSpawn(command, args, options)
+}
 export function toast() {}
 export const pm = {}
 `,
@@ -628,6 +631,23 @@ const CASES = {
       { name: 'No field', link: 'https://example.invalid/d', script: '' },
     ])
     expect('snackbar ok', shown, [true])
+  },
+
+  // the downloaders run as root: their PATH holds no app-writable directory (the Termux app's bin was one)
+  async 'download-path'() {
+    const { Cli } = await load('cli.ts')
+    put('/data/adb/modules/TA_utl/common/manager.sh', 'MANAGER=KSU\n')
+    const calls = []
+    globalThis.__taSpawn = (command, args, options) => {
+      calls.push([command, options?.env?.PATH ?? ''])
+      const handlers = {}
+      const proc = { stdout: { on() {} }, on: (ev, f) => { handlers[ev] = f; return proc } }
+      setTimeout(() => handlers.exit?.(command === 'curl' ? 1 : 0), 0)
+      return proc
+    }
+    await new Cli().downloadFile('https://example.invalid/module.zip', '/data/adb/modules/TA_utl/common/tmp/module.zip')
+    expect('downloaders run', calls.map(c => c[0]), ['curl', 'busybox'])
+    expect('PATH entries under /data/data', calls.flatMap(c => c[1].split(':')).filter(d => d.startsWith('/data/data/')), [])
   },
 }
 
