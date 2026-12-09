@@ -117,6 +117,7 @@
     <string name="customkb_export_empty">Nothing to export</string>
     <string name="customkb_import_success">Config imported</string>
     <string name="customkb_import_error">Invalid config file</string>
+    <string name="customkb_import_skipped">Imported %1$d, skipped %2$d (name already used, or the entry carries a script)</string>
     <string name="customkb_remove_title">Confirm Remove?</string>
     <string name="customkb_remove_message">Remove this custom keybox provider?</string>
     <string name="customkb_reset_message">Reset custom keybox providers?</string>

@@ -590,6 +590,7 @@ if have node; then
     wn boot-hash-shell "cli.ts setBootHash: the typed boot hash reaches resetprop as one literal argument, nothing expanded"
     wn boot-hash-live "dialog/prop.ts: the boot hash set live is the value module/prop.sh applies from the saved boot_hash"
     wn keybox-repo-browser "keybox/repo/repo.ts: the third-party keybox repo opens in the browser, never framed next to the root bridge"
+    wn customkb-import "keybox/custom.ts: an imported config never replaces an existing entry and brings no script (run as root on tap)"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
     # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)
     if have bash; then wn file-selector-backslash "file_selector.ts: a file name with a backslash is listed and opened as it is under an echo that expands escapes"

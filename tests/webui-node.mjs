@@ -588,8 +588,48 @@ const CASES = {
     expect('iframes created', created.filter(t => t === 'iframe').length, 0)
     expect('opened in the browser', redirected, [`${KEYBOX_REPO_URL}/en`])
   },
-}
 
+  // an imported custom-keybox config never replaces an existing entry (the built-in Addon included)
+  // and brings no entry that carries a script (a script runs as root when its entry is tapped)
+  async 'customkb-import'() {
+    const store = new Map()
+    globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }
+    const els = new Map()
+    const el = (sel) => els.get(sel) ?? els.set(sel, {
+      close() {}, show() {}, style: {}, classList: new FakeClassList(), addEventListener() {}, parentNode: { insertBefore() {} },
+      querySelector: (s) => el(s), querySelectorAll: () => [],
+    }).get(sel)
+    globalThis.document = { getElementById: (id) => el(`#${id}`), querySelector: (s) => el(s), querySelectorAll: () => [], createElement: () => el('new') }
+    const { CustomKeyboxProvider } = await load('keybox/custom.ts')
+    const { LOCAL_STORAGE_PREFIX } = await load('constant.ts')
+    const key = `${LOCAL_STORAGE_PREFIX}Customkb`
+    const imported = {
+      metadata: 'tricky_addon_custom_keybox_config', version: 1,
+      entries: [
+        { name: 'Addon', link: 'https://example.invalid/a', script: 'sh -c id' },
+        { name: 'New script', link: 'https://example.invalid/b', script: 'xxd -r -p' },
+        { name: 'Array script', link: 'https://example.invalid/e', script: ['sh', '-c', 'id'] },
+        { name: 'Plain', link: 'https://example.invalid/c', script: '' },
+        { name: 'Plain', link: 'https://example.invalid/f', script: '' },
+        { name: 'No field', link: 'https://example.invalid/d' },
+      ],
+    }
+    const shown = []
+    const provider = new CustomKeyboxProvider({}, { getFileContent: async () => JSON.stringify(imported) }, { show: (m, ok) => shown.push(ok) })
+    provider.renderEntries()
+    const defaults = JSON.parse(store.get(key))
+    provider.bind({ querySelector: (s) => el(s) })
+    await el('#customkb-import').onclick()
+    const after = JSON.parse(store.get(key))
+    expect('Addon entry', after.find(e => e.name === 'Addon'), defaults.find(e => e.name === 'Addon'))
+    expect('entry names', after.map(e => e.name), ['Addon', 'Plain', 'No field'])
+    expect('imported entries', after.filter(e => e.name !== 'Addon'), [
+      { name: 'Plain', link: 'https://example.invalid/c', script: '' },
+      { name: 'No field', link: 'https://example.invalid/d', script: '' },
+    ])
+    expect('snackbar ok', shown, [true])
+  },
+}
 
 const run = CASES[caseName] ?? (() => fail(`unknown case ${caseName}`))
 try {

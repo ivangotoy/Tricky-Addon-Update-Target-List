@@ -313,15 +313,28 @@ export class CustomKeyboxProvider {
         return
       }
 
-      const updatedEntries: CustomKeyboxEntry[] = Array.from(new Map<string, CustomKeyboxEntry>([
-        ...this.#getEntries().map(e => [e.name, e] as [string, CustomKeyboxEntry]),
-        ...config.entries.map((e: CustomKeyboxEntry) => [e.name, e] as [string, CustomKeyboxEntry])
-      ]).values())
+      // an entry's script runs as root when the entry is tapped: an imported file never replaces an existing
+      // entry and brings no script (link-only entries import; a script is typed in the editor)
+      const entries = this.#getEntries()
+      const names = new Set(entries.map(e => e.name))
+      let added = 0
+      let skipped = 0
+      for (const e of config.entries as Partial<Record<keyof CustomKeyboxEntry, unknown>>[]) {
+        const name = typeof e?.name === 'string' ? e.name.trim() : ''
+        const link = typeof e?.link === 'string' ? e.link.trim() : ''
+        if (!name || !link || names.has(name) || (e.script !== undefined && e.script !== '')) {
+          skipped++
+          continue
+        }
+        entries.push({ name, link, script: '' })
+        names.add(name)
+        added++
+      }
 
-      this.#saveEntries(updatedEntries)
+      this.#saveEntries(entries)
       this.renderEntries()
 
-      this.#snackbar.show(i18n.t('customkb_import_success'), true)
+      this.#snackbar.show(skipped ? i18n.t('customkb_import_skipped', added, skipped) : i18n.t('customkb_import_success'), true)
     } catch {
       this.#snackbar.show(i18n.t('customkb_import_error'), false)
     }
