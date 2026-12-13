@@ -608,6 +608,7 @@ if have node; then
     wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
     wn app-label-escape "app_list.ts: a hostile app label and package name are shown as text in the card, not as markup"
     wn guide-local "dialog/i18n.ts: the translation guide is read from the bundled ./locales/GUIDE.md, a read failure says so"
+    wn update-integrity "dialog/update.ts: a zip whose sha256 differs from update.json is not installed and the snackbar names the integrity failure"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"
@@ -633,10 +634,10 @@ check "update.ts deletes the partial module.zip when the download throws" \
 # WebUI updater installs a module zip only when its sha256 equals update.json's zipSha256
 UT="$SRC/update.ts"
 check "update.ts passes update.json zipSha256 to the installer" grep -qF 'return this.#downloadAndInstall(data.zipUrl, data.zipSha256)' "$UT"
-check "update.ts requires a 64-hex zipSha256 before downloading" grep -qF "if (!/^[0-9a-f]{64}\$/.test(expected)) throw new Error('update.json has no valid zipSha256')" "$UT"
+check "update.ts requires a 64-hex zipSha256 before downloading" grep -qF "if (!/^[0-9a-f]{64}\$/.test(expected)) throw new UpdateIntegrityError('update.json has no valid zipSha256')" "$UT"
 check "update.ts hashes the fixed module.zip path and refuses a mismatch before installModule" sh -c '
     h=$(grep -n "exec(\`sha256sum '"'"'\${zip}'"'"'\`)" "$1" | cut -d: -f1 | head -n1)
-    m=$(grep -n "throw new Error('"'"'module.zip sha256 mismatch'"'"')" "$1" | cut -d: -f1 | head -n1)
+    m=$(grep -n "throw new UpdateIntegrityError('"'"'module.zip sha256 mismatch'"'"')" "$1" | cut -d: -f1 | head -n1)
     i=$(grep -n "await this.#cli.installModule(zip)" "$1" | cut -d: -f1 | head -n1)
     [ -n "$h" ] && [ -n "$m" ] && [ -n "$i" ] && [ "$h" -lt "$m" ] && [ "$m" -lt "$i" ]' sh "$UT"
 

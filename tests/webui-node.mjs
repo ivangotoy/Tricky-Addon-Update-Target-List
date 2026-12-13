@@ -591,6 +591,34 @@ const CASES = {
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     expect('en.xml defines prompt_guide_load_fail', xml.includes('<string name="prompt_guide_load_fail">'), true)
   },
+  // a zip that does not match update.json's zipSha256 is never installed, and the user is told it failed the check
+  async 'update-integrity'() {
+    const base = '/data/adb/modules/TA_utl'
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ zipUrl: 'https://forge.example.invalid/m.zip', zipSha256: '0'.repeat(64) }) })
+    globalThis.localStorage = { getItem: () => null, setItem() {} }
+    let installed = 0
+    const cli = {
+      getBasePath: async () => base,
+      downloadFile: async (url, dest) => put(dest, 'zip bytes that do not match\n'),
+      installModule: async () => { installed++; return true },
+      reboot: async () => {},
+      linkRedirect() {},
+    }
+    const els = new Map()
+    const el = (s) => els.get(s) ?? els.set(s, { classList: new FakeClassList(), disabled: false, innerHTML: '', textContent: '', querySelectorAll: () => [], show() {}, close() {}, querySelector: (q) => el(q) }).get(s)
+    globalThis.document = { createElement: () => ({ content: { querySelector: el } }) }
+    const shown = []
+    const { UpdateManager } = await load('update.ts')
+    const { UpdateDialog } = await load('dialog/update.ts')
+    const d = new UpdateDialog(cli, new UpdateManager(cli, {}), { show: (msg, ok) => shown.push([msg, ok]) })
+    d.getElement()
+    await el('#install-update').onclick()
+    expect('installModule calls', installed, 0)
+    expect('last snackbar', shown.at(-1), ['prompt_update_integrity_fail', false])
+    expect('mismatching zip left behind', existsSync(dev(`${base}/common/tmp/module.zip`)), false)
+    const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
+    expect('en.xml defines prompt_update_integrity_fail', xml.includes('<string name="prompt_update_integrity_fail">'), true)
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')

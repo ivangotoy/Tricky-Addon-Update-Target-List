@@ -1,7 +1,7 @@
 import type { MdDialog, MdFilledButton, MdOutlinedButton } from '@material/web/all'
 import { i18n } from '../i18n'
 import type { Cli } from '../cli'
-import type { UpdateManager } from '../update'
+import { UpdateIntegrityError, type UpdateManager } from '../update'
 import type { Snackbar } from '../snackbar/snackbar'
 import { LOCAL_STORAGE_PREFIX } from '../constant'
 import { applyDialogAnimation } from './animation'
@@ -110,8 +110,8 @@ export class UpdateDialog {
         this.#snackbar.show(i18n.t('prompt_install_fail'), false)
         this.#resetInstallButton()
       }
-    } catch {
-      this.#snackbar.show(i18n.t('prompt_download_fail'), false)
+    } catch (error) {
+      this.#snackbar.show(i18n.t(error instanceof UpdateIntegrityError ? 'prompt_update_integrity_fail' : 'prompt_download_fail'), false)
       this.#resetInstallButton()
     }
   }

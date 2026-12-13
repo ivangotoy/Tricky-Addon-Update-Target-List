@@ -87,6 +87,7 @@
     <string name="prompt_no_update">There are currently no updates available</string>
     <string name="prompt_downloading">Downloading new update...</string>
     <string name="prompt_download_fail">Fail to download update</string>
+    <string name="prompt_update_integrity_fail">Update refused: the downloaded file does not match the published checksum</string>
     <string name="prompt_guide_load_fail">Failed to load the translation guide</string>
     <string name="prompt_installed">Installed successfully, reboot now.</string>
     <string name="prompt_install_fail">Fail to install, please update manually</string>

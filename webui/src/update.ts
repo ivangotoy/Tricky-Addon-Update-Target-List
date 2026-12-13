@@ -13,6 +13,9 @@ const LOCALES_HOT_UPDATE = false
 const MIRROR_BASE = 'https://gh.sevencdn.com/'
 const UPDATE_PROP = `/common/update/module.prop`
 
+// the downloaded zip does not match update.json (or update.json names no hash): retrying cannot help
+export class UpdateIntegrityError extends Error {}
+
 export interface UpdateInfo {
   available: boolean
   version: string | null
@@ -237,7 +240,7 @@ export class UpdateManager {
   // zipSha256: sha256 of the zip from update.json (written by release_files() in .forgejo/module-ci.conf)
   async #downloadAndInstall(url: string, zipSha256: unknown): Promise<boolean> {
     const expected = typeof zipSha256 === 'string' ? zipSha256.toLowerCase() : ''
-    if (!/^[0-9a-f]{64}$/.test(expected)) throw new Error('update.json has no valid zipSha256')
+    if (!/^[0-9a-f]{64}$/.test(expected)) throw new UpdateIntegrityError('update.json has no valid zipSha256')
     const basePath = await this.#cli.getBasePath()
     const tmpDir = `${basePath}/common/tmp`
     const zip = `${tmpDir}/module.zip`
@@ -252,7 +255,7 @@ export class UpdateManager {
     if (actual !== expected) {
       await file.delete(zip).catch(() => {})
       if (!actual) throw new Error('module.zip sha256 could not be computed')
-      throw new Error('module.zip sha256 mismatch')
+      throw new UpdateIntegrityError('module.zip sha256 mismatch')
     }
     try {
       await this.#cli.installModule(zip)
