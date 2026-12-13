@@ -119,7 +119,15 @@ export class Keybox {
     try {
       const content = await this.#fileSelector.getFileContent('xml')
       if (!content) return
-      const cleanedContent = Keybox.stripXmlComment(content)
+      // a picked file that is not XML or holds no keybox: say so instead of the generic failure
+      let cleanedContent: string | null = null
+      try {
+        cleanedContent = Keybox.stripXmlComment(content)
+      } catch {}
+      if (cleanedContent === null || !Keybox.isKeybox(cleanedContent)) {
+        this.#snackbar.show(i18n.t('prompt_key_not_keybox'), false)
+        return
+      }
       const result = await this.setKeybox(cleanedContent)
       this.#snackbar.show(i18n.t(result ? 'prompt_custom_key_set' : 'prompt_key_set_error'), result)
     } catch {

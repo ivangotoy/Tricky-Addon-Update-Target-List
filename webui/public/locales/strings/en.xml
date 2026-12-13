@@ -76,6 +76,7 @@
     <!-- Prompt -->
     <string name="prompt_aosp_key_set">AOSP keybox set successfully</string>
     <string name="prompt_key_set_error">Failed to update keybox</string>
+    <string name="prompt_key_not_keybox">The selected file is not a keybox</string>
     <string name="prompt_unknown_key_set">Unknown keybox set successfully</string>
     <string name="prompt_boot_hash_set">Verified Boot Hash saved successfully</string>
     <string name="prompt_boot_hash_set_error">Failed to update Verified Boot Hash</string>

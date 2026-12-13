@@ -630,6 +630,30 @@ const CASES = {
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     for (const k of items) expect(`en.xml defines ${k}`, xml.includes(`<string name="${k}">`), true)
   },
+  // Local keybox: a wrong file is named as such (not the generic failure) and keybox.xml stays as it was
+  async 'local-not-keybox'() {
+    // stand-in for the WebView's XML parser: text that is not markup is a parse error, markup serializes as read
+    globalThis.DOMParser = class { parseFromString(s) { return { s, querySelector: (q) => (q === 'parsererror' && !s.trim().startsWith('<') ? {} : null) } } }
+    globalThis.XMLSerializer = class { serializeToString(doc) { return doc.s } }
+    const path = '/data/adb/tricky_store/keybox.xml'
+    put(path, 'previous keybox\n')
+    const shown = []
+    let picked = ''
+    const { Keybox } = await load('keybox/keybox.ts')
+    const kb = new Keybox({}, { configPath: '/data/adb/tricky_store' }, { getFileContent: async () => picked }, { show: (msg, ok) => shown.push([msg, ok]) })
+    for (const bad of ['just some notes, not xml', '<html><body>a saved web page</body></html>']) {
+      picked = bad
+      await kb.setLocalKey()
+      expect(`snackbar for ${JSON.stringify(bad.slice(0, 16))}`, shown.at(-1), ['prompt_key_not_keybox', false])
+    }
+    expect('keybox.xml after wrong files', get(path), 'previous keybox\n')
+    picked = '<AndroidAttestation><Keybox><Key algorithm="ecdsa"><PrivateKey format="pem">x</PrivateKey></Key></Keybox></AndroidAttestation>'
+    await kb.setLocalKey()
+    expect('snackbar for a keybox file', shown.at(-1), ['prompt_custom_key_set', true])
+    expect('keybox.xml after a keybox file', get(path).trim(), picked)
+    const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
+    expect('en.xml defines prompt_key_not_keybox', xml.includes('<string name="prompt_key_not_keybox">'), true)
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')
