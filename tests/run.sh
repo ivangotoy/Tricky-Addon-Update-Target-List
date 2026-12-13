@@ -66,6 +66,10 @@ while IFS= read -r eol && IFS= read -r lit; do
     c=$(count_lit "$lit" 0 "$ROOT/.forgejo/module-ci.conf")
     check "module-ci.conf still patches: $lit" [ "$c" -ge 1 ]
 done <<'EOF'
+1
+import { GITHUB_REPO } from './constant'
+1
+const RAW_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}`
 0
 const UPDATE_JSON_URL = `${RAW_URL}/main/update.json`
 0
@@ -85,7 +89,26 @@ check "module-ci.conf build() runs tests/run.sh before the build" awk '
     b && /pnpm build/ { p = NR }
     b && /^}/ { b = 0 }
     END { exit !(t && p && t < p) }' "$ROOT/.forgejo/module-ci.conf"
-check "module-ci.conf patches exactly 4 strings" [ "$(grep -c '^    ("' "$ROOT/.forgejo/module-ci.conf")" = 4 ]
+check "module-ci.conf patches exactly 6 strings" [ "$(grep -c '^    ("' "$ROOT/.forgejo/module-ci.conf")" = 6 ]
+# the release build runs tsc on the patched update.ts (noUnusedLocals): every top-level const and imported name
+# must still be read there
+if have python3; then
+    sed -n "/^    python3 -I - webui\/src\/update.ts /,/^PY\$/p" "$ROOT/.forgejo/module-ci.conf" | sed '1d;$d' > "$W/patch.py"
+    cp "$ROOT/webui/src/update.ts" "$W/update.ts"
+    check "patched update.ts: every top-level const and imported name is still read (tsc noUnusedLocals)" sh -c '
+        [ -s "$1" ] && python3 -I "$1" "$2" https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/update.json >/dev/null &&
+        python3 -I -c "
+import re, sys
+s = open(sys.argv[1]).read()
+names = re.findall(r\"^(?:export )?const (\\w+)\", s, re.M)
+for m in re.findall(r\"^import (?:type )?\\{([^}]*)\\}\", s, re.M):
+    names += [n.split(\" as \")[-1].strip() for n in m.split(\",\") if n.strip()]
+names += re.findall(r\"^import (\\w+) from\", s, re.M)
+dead = [n for n in names if len(re.findall(r\"\\b%s\\b\" % n, s)) < 2]
+sys.exit(\"unread: %s\" % dead if dead or not names else 0)" "$2"' sh "$W/patch.py" "$W/update.ts"
+else
+    sk "patched update.ts names (no python3)"
+fi
 
 # ---------------------------------------------------------------- release_files (zip sha256 into update.json, release notes)
 # Replays module-ci.sh's update.json step (load_conf and the block from the update.json mkdir to the release_files fi,
