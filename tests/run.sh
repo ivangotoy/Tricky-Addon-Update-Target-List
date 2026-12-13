@@ -482,8 +482,8 @@ check "SPAWN_ARG rejects a leading ~, # or -" sh -c '! printf "~/x\n#x\n-x\n" | 
 check "cli.ts checks spawn args in downloadFile, manageModule and getXposedList" \
     [ "$(grep -c 'assertSpawnArgs(\[' "$SRC/cli.ts")" = 3 ]
 # remote markdown (the changelog) and locale strings never become live HTML in the root WebUI
-check "update.ts: locale hot-update disabled (updateLocales returns false first)" \
-    sh -c 'grep -qx "const LOCALES_HOT_UPDATE = false" "$1" && grep -A1 "async updateLocales(): Promise<boolean> {" "$1" | grep -qx "    if (!LOCALES_HOT_UPDATE) return false"' sh "$ROOT/webui/src/update.ts"
+check "no locale hot-update: update.ts downloads no locales.zip, cli.ts has no unzip" \
+    sh -c '! grep -qF -e updateLocales -e locales.zip "$1/update.ts" && ! grep -qF "async unzip(" "$1/cli.ts"' sh "$SRC"
 check "markdown.ts escapes raw HTML in marked output" grep -qF 'marked.use({ renderer: { html: ({ text }) => escapeHtml(text) } })' "$SRC/dialog/markdown.ts"
 check "markdown.ts strips non-http(s) link targets" grep -qF "a.removeAttribute('href')" "$SRC/dialog/markdown.ts"
 check "cli.ts linkRedirect: http(s) only, single-quoted for the shell" \
@@ -494,9 +494,9 @@ check "window.open only behind import.meta.env.DEV (cli.ts linkRedirect, bootstr
     [ "$(grep -rn "window\.open(" "$1" | grep -cv "errno !== 0 && import\.meta\.env\.DEV) window\.open(")" = 0 ] &&
     [ "$(grep -c "errno !== 0 && import\.meta\.env\.DEV) window\.open(" "$1/cli.ts" "$1/bootstrap.ts" | grep -c ":1\$")" = 2 ]' sh "$SRC"
 # remote fetches (update.json, changelog, exclude list, custom keybox providers) end after 30 s instead of
-# leaving a spinner or a dialog waiting forever; bundled ./locales reads and the unused locale hot-update are not network
+# leaving a spinner or a dialog waiting forever; bundled ./locales reads are not network
 check "every live remote fetch() has AbortSignal.timeout (7 in update.ts, app_list.ts, custom.ts; dialog/i18n.ts reads the bundled guide)" sh -c '
-    cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts | grep -vF -e "fetch('"'"'./locales/" -e "fetch(url)" -e "fetch(mirrorUrl)")
+    cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts | grep -vF -e "fetch('"'"'./locales/")
     [ "$(printf "%s\n" "$L" | grep -c "AbortSignal\.timeout(30000) })")" = 7 ] && [ "$(printf "%s\n" "$L" | grep -cv "AbortSignal\.timeout(")" = 0 ]' sh "$SRC"
 # target.txt entries may carry a mode suffix (pkg! / pkg?): select-from-denylist must not add a second plain line
 check "app_list.ts fetchDenyList skips packages already targeted with a suffix" \
@@ -650,7 +650,7 @@ if have node; then
     wn help-keybox-repo "dialog/help.ts: Help explains the keybox Repo entry (external site, save to Download, then Local)"
     wn local-not-keybox "keybox.ts setLocalKey: a picked file that is not XML or not a keybox says so and leaves keybox.xml; a keybox file is set"
     wn deselect-feedback "app_list.ts deselectUnnecessary: the snackbar gives the number of apps deselected and says when the online list was unavailable"
-    wn about-no-locales-button "dialog/about.ts: no translation bundle button (the locale hot-update is off, the button could never update)"
+    wn about-no-locales-button "dialog/about.ts: no translation bundle button (there is no locale hot-update)"
     wn ini-roundtrip "config_ini.ts: config.ini read, saved and read again keeps sections, targets with ! and ?, per-app policies; a comment is no target"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"

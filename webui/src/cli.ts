@@ -131,14 +131,6 @@ export class Cli {
     })
   }
 
-  async unzip(zipPath: string, dest: string): Promise<void> {
-    await file.createDirectory(dest)
-    const result = await exec(`unzip -o '${zipPath}' -d '${dest}'`)
-    if (result.errno !== 0) {
-      throw new Error(`unzip failed (${result.errno}): ${result.stderr}`)
-    }
-  }
-
   async installModule(zipPath: string): Promise<boolean> {
     return this.#manageModule('install', zipPath)
   }

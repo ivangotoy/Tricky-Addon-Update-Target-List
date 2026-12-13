@@ -676,7 +676,7 @@ const CASES = {
       expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
     }
   },
-  // the locale hot-update is off (update.ts LOCALES_HOT_UPDATE): About offers no button for it
+  // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {
     let html = ''
     const el = () => ({ onclick: null, value: '', addEventListener() {}, querySelector: () => null })

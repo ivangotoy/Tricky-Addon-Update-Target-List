@@ -2,14 +2,11 @@ import { exec } from 'kernelsu-alt'
 import { Cli } from './cli'
 import { file } from './file'
 import type { Config } from './conifg/config'
-import { GITHUB_REPO, MOD_ID } from './constant'
+import { GITHUB_REPO } from './constant'
 
 const RAW_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}`
 const UPDATE_JSON_URL = `${RAW_URL}/main/update.json`
 const NIGHTLY_LINK = `https://nightly.link/${GITHUB_REPO}/workflows/build/main?preview`
-const BOT_BASE = `${RAW_URL}/bot`
-// locale hot-update disabled: downloaded strings would be rendered as HTML in a root WebUI; bundled locales only
-const LOCALES_HOT_UPDATE = false
 const MIRROR_BASE = 'https://gh.sevencdn.com/'
 const UPDATE_PROP = `/common/update/module.prop`
 
@@ -66,38 +63,6 @@ export class UpdateManager {
   async getChangelog(channel: 'stable' | 'canary', versionCode?: number | null): Promise<string> {
     if (channel === 'canary') return `A new version is available: ${versionCode ?? 'unknown'}`
     return this.#getStableChangelog()
-  }
-
-  async updateLocales(): Promise<boolean> {
-    if (!LOCALES_HOT_UPDATE) return false
-    try {
-      const response = await this.#fetchWithFallback(`${BOT_BASE}/locales_version`)
-      if (!response.ok) return false
-      const remoteVersion = (await response.text()).trim()
-
-      const localResp = await fetch('./locales/version').catch(() => null)
-      const localVersion = localResp ? (await localResp.text()).trim() : '0'
-
-      if (Number(remoteVersion) <= Number(localVersion)) return false
-
-      const basePath = await this.#cli.getBasePath()
-      const tmpDir = `${basePath}/common/tmp`
-      const localesDir = `${basePath}/webui/locales`
-      const localseUpdateDir = `/data/adb/modules_update/${MOD_ID}/webui/locales`
-      const zipPath = `${tmpDir}/locales.zip`
-
-      await file.createDirectory(tmpDir)
-      await this.#downloadFile(`${BOT_BASE}/locales.zip`, zipPath)
-      await this.#cli.unzip(zipPath, localesDir)
-      if (await file.isDirectory(localseUpdateDir)) {
-        await this.#cli.unzip(zipPath, localseUpdateDir)
-      }
-      await file.write(`${localesDir}/version`, remoteVersion)
-      await file.delete(zipPath)
-      return true
-    } catch {
-      throw new Error('Failed to update locales')
-    }
   }
 
   async #checkStableUpdate(): Promise<UpdateInfo> {
@@ -209,26 +174,6 @@ export class UpdateManager {
     return this.#downloadAndInstall(zipUrl, undefined)
   }
 
-  async #fetchWithFallback(url: string): Promise<Response> {
-    let firstStatus: number | string = 'network error'
-
-    try {
-      const response = await fetch(url)
-      if (response.ok) return response
-      firstStatus = response.status
-    } catch {}
-
-    const mirrorUrl = `${MIRROR_BASE}${url}`
-    try {
-      const mirrorResponse = await fetch(mirrorUrl)
-      if (mirrorResponse.ok) return mirrorResponse
-      throw new Error(`Fetch failed: ${firstStatus} (direct), ${mirrorResponse.status} (mirror)`)
-    } catch (error) {
-      if (error instanceof Error && error.message.startsWith('Fetch failed')) throw error
-      throw new Error(`Fetch failed: ${firstStatus} (direct), network error (mirror)`)
-    }
-  }
-
   async #downloadFile(url: string, destPath: string): Promise<void> {
     try {
       await this.#cli.downloadFile(url, destPath)
@@ -262,7 +207,6 @@ export class UpdateManager {
     } catch {
       return false
     }
-    await this.updateLocales().catch(() => {})
     return true
   }
 }
