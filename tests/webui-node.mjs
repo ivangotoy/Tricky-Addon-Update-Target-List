@@ -654,6 +654,28 @@ const CASES = {
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     expect('en.xml defines prompt_key_not_keybox', xml.includes('<string name="prompt_key_not_keybox">'), true)
   },
+  // Deselect unnecessary reports how many apps it unticked, and whether the online list could be read
+  async 'deselect-feedback'() {
+    const { i18n } = await load('i18n.ts')
+    i18n.t = (id, ...args) => [id, ...args].join(':')
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    const shown = []
+    const cli = { getXposedList: async () => ['com.example.xposed1', 'com.example.xposed2'] }
+    for (const [online, want] of [[false, 'prompt_deselected_unnecessary_local:3'], [true, 'prompt_deselected_unnecessary:3']]) {
+      globalThis.fetch = async () => {
+        if (!online) throw new Error('offline')
+        return { ok: true, status: 200, json: async () => ({ data: [{ apps: [{ 'package-name': 'com.example.bank' }] }] }) }
+      }
+      const c = new ConfigLegacy()
+      c.set({ target: ['com.example.keep', 'com.example.xposed1!', 'com.example.xposed2', online ? 'com.example.bank?' : 'com.example.xposed1'] })
+      const logWarn = console.warn
+      console.warn = () => {}
+      await new AppList(c, cli, { show: (msg, ok) => shown.push([msg, ok]) }).deselectUnnecessary().finally(() => { console.warn = logWarn })
+      expect(`target (online ${online})`, c.get('target'), ['com.example.keep'])
+      expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
+    }
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')

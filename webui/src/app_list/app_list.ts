@@ -197,6 +197,7 @@ export class AppList {
       }
 
       let excludeList: string[] = []
+      const online = !!response && response.ok
       if (response && response.ok) {
         const data: { data: Array<{ apps: Array<{ 'package-name': string }> }> } = await response.json()
         excludeList = data.data
@@ -216,6 +217,8 @@ export class AppList {
       })
       this.#config.set({ ...this.#config.get(), target: filtered })
       this.#syncCheckboxes()
+      const count = target.length - filtered.length
+      this.#snackbar.show(i18n.t(online ? 'prompt_deselected_unnecessary' : 'prompt_deselected_unnecessary_local', count))
     } catch (error) {
       console.error('Failed to deselect unnecessary apps:', error)
     }
