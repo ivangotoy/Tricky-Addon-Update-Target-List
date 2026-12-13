@@ -658,7 +658,7 @@ if have node; then
     wn keybox-repo-browser "keybox/repo/repo.ts: the third-party keybox repo opens in the browser, never framed next to the root bridge"
     wn customkb-import "keybox/custom.ts: an imported config never replaces an existing entry and brings no script (run as root on tap)"
     wn download-path "cli.ts downloadFile: curl and busybox wget run as root with no app-writable directory in PATH"
-    wn update-check-superseded "update.ts: a stable check overtaken by disable or a newer check shows no module and reports no update"
+    wn update-check-superseded "update.ts: a stable check overtaken by turning updates off shows no module and reports no update, overlapping checks both report it"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
     # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)
     if have bash; then wn file-selector-backslash "file_selector.ts: a file name with a backslash is listed and opened as it is under an echo that expands escapes"

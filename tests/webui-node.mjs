@@ -676,8 +676,8 @@ const CASES = {
       expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
     }
   },
-  // a stable check still waiting for update.json when the channel is set to disable (cancelChecks) or a newer
-  // check starts neither shows the module nor reports an update; the latest check does
+  // a stable check still waiting for update.json when the channel is set to disable (cancelChecks) neither shows
+  // the module nor reports an update; overlapping checks, and a check started after the cancel, both report it
   async 'update-check-superseded'() {
     const base = '/data/adb/modules/TA_utl'
     put(`${base}/common/update/module.prop`, 'versionCode=1\n')
@@ -696,14 +696,12 @@ const CASES = {
     expect('module.prop after a cancelled check', shown(), false)
     const older = um.checkUpdate('stable')
     const newer = um.checkUpdate('stable')
-    pending.shift()()
-    expect('older of two checks', (await older).available, false)
+    pending[1]()
+    expect('newer of two overlapping checks, answered first', (await newer).available, true)
+    pending[0]()
+    expect('older of two overlapping checks, answered last', (await older).available, true)
     await settle()
-    expect('module.prop after the older check', shown(), false)
-    pending.shift()()
-    expect('latest check', (await newer).available, true)
-    await settle()
-    expect('module.prop after the latest check', shown(), true)
+    expect('module.prop after a check started after the cancel', shown(), true)
   },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {

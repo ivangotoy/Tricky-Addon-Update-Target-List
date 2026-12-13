@@ -22,8 +22,8 @@ export interface UpdateInfo {
 export class UpdateManager {
   #cli: Cli
   #config: Config
-  // bumped by every check and by cancelChecks(): a stable check that is no longer the latest one when
-  // update.json arrives changes nothing (no module.prop copy, reports no update)
+  // bumped by cancelChecks() (updates turned off): a stable check started before it changes nothing when
+  // update.json arrives (no module.prop copy, reports no update)
   #checkSeq = 0
 
   constructor(cli: Cli, config: Config) {
@@ -58,7 +58,6 @@ export class UpdateManager {
   }
 
   async checkUpdate(channel: 'stable' | 'canary'): Promise<UpdateInfo> {
-    this.#checkSeq++
     if (channel === 'stable') return this.#checkStableUpdate()
     return this.#checkCanaryUpdate()
   }
