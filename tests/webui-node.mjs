@@ -24,7 +24,7 @@ export function spawn(command, args, options) {
   return globalThis.__taSpawn(command, args, options)
 }
 export function toast() {}
-export const pm = {}
+export const pm = globalThis.__taPm ?? {}
 `,
   // the cases check OhMyKeymint field rules only, not its TOML round trip
   'smol-toml': `
@@ -532,6 +532,35 @@ const CASES = {
   },
 
   // F41: select-from-denylist skips a package already targeted with a mode suffix
+  // app labels and package names are chosen by whoever ships the app: a card shows them as text, never as markup
+  async 'app-label-escape'() {
+    const label = '<img src=x onerror="alert(1)">&"\''
+    const pkg = 'com.example.a"><b>x</b>'
+    globalThis.__taPm = {
+      listPackages: async () => [pkg],
+      getPackagesInfo: async (pkgs) => pkgs.map(p => ({ packageName: p, appLabel: label, isSystem: false, userId: 0 })),
+    }
+    const made = []
+    globalThis.localStorage = { getItem: () => null, setItem() {} }
+    globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+    globalThis.document = {
+      createElement: () => ({ _html: '', set innerHTML(v) { this._html = v; made.push(v) }, get innerHTML() { return this._html }, get firstElementChild() { return {} } }),
+      createDocumentFragment: () => ({ appendChild() {} }),
+      getElementById: () => null,
+    }
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    const c = new ConfigLegacy()
+    c.set({ target: [] })
+    const a = new AppList(c, {}, { show() {} })
+    await a.fetch()
+    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, querySelectorAll: () => [] })
+    const card = made.find(h => h.includes('card-box'))
+    if (!card) fail('no card rendered: ' + JSON.stringify(made))
+    expect('label markup in the card', /<img src=x|<b>x<\/b>/.test(card), false)
+    expect('label shown escaped', card.includes('<div class="app-name">&#60;img src=x onerror=&#34;alert(1)&#34;&#62;&#38;&#34;&#39;</div>'), true)
+    expect('package attribute breakout in the card', card.includes('a"><b>'), false)
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')

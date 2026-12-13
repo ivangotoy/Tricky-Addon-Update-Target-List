@@ -397,8 +397,6 @@ check "ksuIo.ts write() renames only a complete tmp file" grep -qF 'if (complete
 check "custom.ts transforms into a tmp output" grep -qF 'transformFile(input, output, script)' "$SRC/keybox/custom.ts"
 check "custom.ts never redirects a script into keybox.xml" [ "$(grep -c 'transformFile([^)]*keyboxPath' "$SRC/keybox/custom.ts")" = 0 ]
 # app labels are chosen by whoever ships the app: never raw HTML in the root WebUI
-check "app_list.ts escapes the label in the card (alt + name) and the policy dialog" \
-    [ "$(grep -c 'escapeHtml(entry.appName)' "$SRC/app_list/app_list.ts")" = 2 -a "$(grep -c 'escapeHtml(appName)' "$SRC/app_list/app_list.ts")" = 1 ]
 check "app_list.ts has no raw label in HTML" [ "$(grep -c '\${entry.appName}\|`\${appName}' "$SRC/app_list/app_list.ts")" = 0 ]
 # file selector: names under /storage/emulated/0 are chosen by any app with storage access
 FS="$SRC/file_selector/file_selector.ts"
@@ -601,6 +599,7 @@ if have node; then
     wn legacy-grammar "config_legacy.ts: patch fields accept the documented values and today, 14 characters (F53/F56/F66)"
     wn tees-default "TEESimulator: no default profile recreated by a save, only for an app in no profile (F51)"
     wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
+    wn app-label-escape "app_list.ts: a hostile app label and package name are shown as text in the card, not as markup"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"
