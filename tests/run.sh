@@ -354,11 +354,8 @@ check "action.sh Magisk, tricky_store disabled next to OhMyKeymint: WebUI opened
     grep -qxF "am start -n io.github.a13e300.ksuwebui/.WebUIActivity -e id oh_my_keymint" "$1" && [ -d "$2/oh_my_keymint/webroot" ]' sh "$LOG" "$FAKE/data/adb/modules"
 
 # downloads fail on HTTP errors and are bounded in time
-reset_root
-fake_module "$M"
-(export PATH="$STUBS:$PATH"; run_t 20 sh "$M/common/get_extra.sh" --download https://example.invalid/file) > "$W/ge.out" 2>&1
-check "get_extra.sh --download: curl -f with --max-time" grep -qxF 'curl -f --connect-timeout 10 --max-time 30 -Ls https://example.invalid/file' "$LOG"
-check "get_extra.sh wget fallback keeps its -T timeout" grep -qF 'busybox wget -T 10 ' "$ROOT/module/common/get_extra.sh"
+check "get_extra.sh has no download entry (nothing called it; its wget fallback skipped certificate checks)" \
+    sh -c '! grep -qF -e --download -e no-check-certificate "$1"' sh "$ROOT/module/common/get_extra.sh"
 check "cli.ts downloadFile: curl -f with --max-time 300, wget fallback with -T" \
     sh -c 'grep -qF "spawn('"'"'curl'"'"', ['"'"'-f'"'"', '"'"'--connect-timeout'"'"', '"'"'10'"'"', '"'"'--max-time'"'"', '"'"'300'"'"', '"'"'-L'"'"', '"'"'-s'"'"', '"'"'-o'"'"', destPath, url]" "$1" && grep -qF "['"'"'wget'"'"', '"'"'-T'"'"', '"'"'10'"'"'" "$1"' sh "$ROOT/webui/src/cli.ts"
 

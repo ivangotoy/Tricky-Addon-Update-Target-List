@@ -8,23 +8,6 @@ XPOSED="$MODPATH/tmp/xposed"
 
 mkdir -p "$MODPATH/tmp"
 
-if [ "$MODPATH" = "/data/adb/modules/.TA_utl/common" ]; then
-    MODDIR="/data/adb/modules/.TA_utl"
-else
-    MODDIR="/data/adb/modules/TA_utl"
-fi
-
-# probe for downloaders
-# wget = low pref, no ssl.
-# curl, has ssl on android, we use it if found
-download() {
-    if command -v curl >/dev/null 2>&1; then
-        curl -f --connect-timeout 10 --max-time 30 -Ls "$1"
-    else
-        busybox wget -T 10 --no-check-certificate -qO- "$1"
-    fi
-}
-
 get_xposed() {
     mkdir -p "$MODPATH/tmp"
     touch "$XPOSED" "$SKIPLIST"
@@ -42,11 +25,6 @@ get_xposed() {
 }
 
 case "$1" in
---download)
-    shift
-    download $@
-    exit
-    ;;
 --xposed)
     get_xposed
     exit
