@@ -2,7 +2,7 @@ import { marked } from 'marked'
 import type { Cli } from '../cli'
 import './markdown.scss'
 
-// changelog and guide come from the network: raw HTML in them is shown as text, not run in the root WebUI
+// the changelog comes from the network (the guide ships in the module): raw HTML in them is shown as text, not run in the root WebUI
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 marked.use({ renderer: { html: ({ text }) => escapeHtml(text) } })
 

@@ -1,7 +1,6 @@
 import type { MdDialog, MdTextButton } from '@material/web/all'
 import { i18n } from '../i18n'
 import type { Cli } from '../cli'
-import { GITHUB_REPO } from '../constant'
 import { applyDialogAnimation } from './animation'
 import { renderMarkdown } from './markdown'
 
@@ -43,26 +42,15 @@ export class I18nDialog {
     const contentEl = this.dialog.querySelector<HTMLElement>('.markdown-content')
     if (!contentEl) return
 
+    // the guide ships in the module (webui/locales/GUIDE.md): no network needed
     try {
-      const link = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/webui/public/locales/GUIDE.md`
-      let response: Response | null = null
-
-      try {
-        response = await fetch(link, { signal: AbortSignal.timeout(30000) })
-      } catch {}
-
-      if (!response || !response.ok) {
-        try {
-          response = await fetch(`https://gh.sevencdn.com/${link}`, { signal: AbortSignal.timeout(30000) })
-        } catch {}
-      }
-
-      if (!response || !response.ok) throw new Error(`HTTP error status: ${response?.status}`)
+      const response = await fetch('./locales/GUIDE.md')
+      if (!response.ok) throw new Error(`HTTP error status: ${response.status}`)
       const text = await response.text()
       renderMarkdown(text, contentEl, this.cli)
     } catch (error) {
-      console.error('Error fetching guide:', error)
-      contentEl.textContent = i18n.t('prompt_download_fail') || 'Failed to load guide.'
+      console.error('Error loading guide:', error)
+      contentEl.textContent = i18n.t('prompt_guide_load_fail')
     }
 
     this.dialog.show()

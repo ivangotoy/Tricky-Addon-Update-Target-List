@@ -443,7 +443,7 @@ done
 check "SPAWN_ARG rejects a leading ~, # or -" sh -c '! printf "~/x\n#x\n-x\n" | grep -Eq "$1"' sh "$RE"
 check "cli.ts checks spawn args in downloadFile, manageModule and getXposedList" \
     [ "$(grep -c 'assertSpawnArgs(\[' "$SRC/cli.ts")" = 3 ]
-# remote markdown (changelog, translation guide) and locale strings never become live HTML in the root WebUI
+# remote markdown (the changelog) and locale strings never become live HTML in the root WebUI
 check "update.ts: locale hot-update disabled (updateLocales returns false first)" \
     sh -c 'grep -qx "const LOCALES_HOT_UPDATE = false" "$1" && grep -A1 "async updateLocales(): Promise<boolean> {" "$1" | grep -qx "    if (!LOCALES_HOT_UPDATE) return false"' sh "$ROOT/webui/src/update.ts"
 check "markdown.ts escapes raw HTML in marked output" grep -qF 'marked.use({ renderer: { html: ({ text }) => escapeHtml(text) } })' "$SRC/dialog/markdown.ts"
@@ -455,11 +455,11 @@ check "cli.ts linkRedirect: http(s) only, single-quoted for the shell" \
 check "window.open only behind import.meta.env.DEV (cli.ts linkRedirect, bootstrap.ts)" sh -c '
     [ "$(grep -rn "window\.open(" "$1" | grep -cv "errno !== 0 && import\.meta\.env\.DEV) window\.open(")" = 0 ] &&
     [ "$(grep -c "errno !== 0 && import\.meta\.env\.DEV) window\.open(" "$1/cli.ts" "$1/bootstrap.ts" | grep -c ":1\$")" = 2 ]' sh "$SRC"
-# remote fetches (update.json, changelog, guide, exclude list, custom keybox providers) end after 30 s instead of
+# remote fetches (update.json, changelog, exclude list, custom keybox providers) end after 30 s instead of
 # leaving a spinner or a dialog waiting forever; bundled ./locales reads and the unused locale hot-update are not network
-check "every live remote fetch() has AbortSignal.timeout (9 in update.ts, app_list.ts, dialog/i18n.ts, custom.ts)" sh -c '
+check "every live remote fetch() has AbortSignal.timeout (7 in update.ts, app_list.ts, custom.ts; dialog/i18n.ts reads the bundled guide)" sh -c '
     cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts | grep -vF -e "fetch('"'"'./locales/" -e "fetch(url)" -e "fetch(mirrorUrl)")
-    [ "$(printf "%s\n" "$L" | grep -c "AbortSignal\.timeout(30000) })")" = 9 ] && [ "$(printf "%s\n" "$L" | grep -cv "AbortSignal\.timeout(")" = 0 ]' sh "$SRC"
+    [ "$(printf "%s\n" "$L" | grep -c "AbortSignal\.timeout(30000) })")" = 7 ] && [ "$(printf "%s\n" "$L" | grep -cv "AbortSignal\.timeout(")" = 0 ]' sh "$SRC"
 # target.txt entries may carry a mode suffix (pkg! / pkg?): select-from-denylist must not add a second plain line
 check "app_list.ts fetchDenyList skips packages already targeted with a suffix" \
     sh -c 'grep -A6 "async fetchDenyList(): Promise<void> {" "$1" | grep -qF "if (!target.some(t => stripSuffix(t) === pkg)) this.#config.push('"'"'target'"'"', pkg)"' sh "$SRC/app_list/app_list.ts"
@@ -607,6 +607,7 @@ if have node; then
     wn tees-default "TEESimulator: no default profile recreated by a save, only for an app in no profile (F51)"
     wn tees-delete "TEESimulator: global delete shows and edits the first remaining profile (F52)"
     wn app-label-escape "app_list.ts: a hostile app label and package name are shown as text in the card, not as markup"
+    wn guide-local "dialog/i18n.ts: the translation guide is read from the bundled ./locales/GUIDE.md, a read failure says so"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"

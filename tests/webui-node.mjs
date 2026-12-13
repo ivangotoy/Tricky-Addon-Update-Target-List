@@ -26,6 +26,10 @@ export function spawn(command, args, options) {
 export function toast() {}
 export const pm = globalThis.__taPm ?? {}
 `,
+  // markdown rendering itself is not under test: the text is passed through
+  marked: `
+export const marked = { use() {}, parse: (text) => text }
+`,
   // the cases check OhMyKeymint field rules only, not its TOML round trip
   'smol-toml': `
 export function parse() { throw new Error('smol-toml is not stubbed') }
@@ -560,6 +564,32 @@ const CASES = {
     expect('label markup in the card', /<img src=x|<b>x<\/b>/.test(card), false)
     expect('label shown escaped', card.includes('<div class="app-name">&#60;img src=x onerror=&#34;alert(1)&#34;&#62;&#38;&#34;&#39;</div>'), true)
     expect('package attribute breakout in the card', card.includes('a"><b>'), false)
+  },
+  // the translation guide ships in the module: it is read from ./locales, never fetched from GitHub or a mirror
+  async 'guide-local'() {
+    const urls = []
+    let ok = true
+    globalThis.fetch = async (url) => {
+      urls.push(String(url))
+      if (!ok) throw new Error('offline')
+      return { ok: true, status: 200, text: async () => '# Translation Guide' }
+    }
+    const content = { innerHTML: '', textContent: '', querySelectorAll: () => [] }
+    const dialog = { querySelector: (s) => (s === '.markdown-content' ? content : null), show() {}, close() {} }
+    globalThis.document = { createElement: () => ({ content: { querySelector: (s) => (s === '#i18n-dialog' ? dialog : {}) } }) }
+    const { I18nDialog } = await load('dialog/i18n.ts')
+    const d = new I18nDialog({ linkRedirect() {} })
+    d.getElement()
+    await d.show()
+    expect('guide requests', urls, ['./locales/GUIDE.md'])
+    expect('guide shown', content.innerHTML, '# Translation Guide')
+    ok = false
+    const logError = console.error
+    console.error = () => {}
+    await d.show().finally(() => { console.error = logError })
+    expect('message when the bundled guide cannot be read', content.textContent, 'prompt_guide_load_fail')
+    const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
+    expect('en.xml defines prompt_guide_load_fail', xml.includes('<string name="prompt_guide_load_fail">'), true)
   },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
