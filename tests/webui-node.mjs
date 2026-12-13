@@ -676,6 +676,18 @@ const CASES = {
       expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
     }
   },
+  // the locale hot-update is off (update.ts LOCALES_HOT_UPDATE): About offers no button for it
+  async 'about-no-locales-button'() {
+    let html = ''
+    const el = () => ({ onclick: null, value: '', addEventListener() {}, querySelector: () => null })
+    globalThis.document = { createElement: () => ({ set innerHTML(v) { html = v }, content: { querySelector: el } }) }
+    globalThis.localStorage = { getItem: () => null, setItem() {} }
+    const { AboutDialog } = await load('dialog/about.ts')
+    const cli = { getBasePath: async () => '/data/adb/modules/TA_utl', grepProp: async () => '', linkRedirect() {} }
+    new AboutDialog(cli, {}, { show() {} }, { identity: 'Tricky Store' }).getElement()
+    if (!html.includes('id="github"')) fail('About markup not rendered')
+    expect('translation bundle button', html.includes('id="locales"'), false)
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')

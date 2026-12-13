@@ -63,10 +63,6 @@ export class AboutDialog {
               <span>${i18n.t('about_canary_update')}</span>
               <md-icon slot="icon">science</md-icon>
             </md-filled-button>
-            <md-filled-button id="locales">
-              <span>${i18n.t('about_translation_update')}</span>
-              <md-icon slot="icon">translate</md-icon>
-            </md-filled-button>
           </div>
           <div class="acknowledgment">
             <p id="acknowledgment">${i18n.t('about_acknowledgment')}</p>
@@ -104,16 +100,6 @@ export class AboutDialog {
         }
       } catch {
         this.#snackbar.show(i18n.t('prompt_download_fail'), false)
-      }
-    }
-    fragment.querySelector<MdFilledButton>('#locales')!.onclick = async () => {
-      this.close()
-      try {
-        const ok = await this.#updateManager.updateLocales()
-        this.#snackbar.show(i18n.t(ok ? 'prompt_translation_updated' : 'prompt_no_update'))
-        if (ok) setTimeout(() => window.location.reload(), 0)
-      } catch {
-        this.#snackbar.show(i18n.t('prompt_translation_update_failed'), false)
       }
     }
     fragment.querySelector<MdTextButton>('#close-about')!.onclick = () => this.close()
