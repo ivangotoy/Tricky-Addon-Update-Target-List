@@ -1,3 +1,18 @@
+### v5.0-beta.4-ci15
+
+- tests: check en.xml has both Deselect unnecessary messages with a count
+- tests: the per-app policy dialog shows the app label as text
+- tests: release notes ignore a previous tag that moved off the released history
+- webui: keep comment lines in config.ini and target.txt when saving
+- webui: edit and remove the custom keybox entry that was long-pressed
+- webui: let overlapping update checks both report an available update
+- webui: ignore an update check that a newer check or turning updates off overtook
+- release build: drop the GitHub URL names the Forgejo update patch leaves unread
+- webui: remove the disabled translation download
+- module: remove the unused download entry from get_extra.sh
+- install: fix the old TA_utl keybox link when its WebUI has more or fewer than one index file
+- release notes: list commits pushed while the previous release ran
+
 ### v5.0-beta.4-ci14
 
 - tests: read, save and read again a TrickyStore config.ini
