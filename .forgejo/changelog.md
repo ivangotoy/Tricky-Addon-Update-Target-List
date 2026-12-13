@@ -1,3 +1,7 @@
+### v5.0-beta.4-ci16
+
+- webui: keep the update card right when updates are turned off and on during a check
+
 ### v5.0-beta.4-ci15
 
 - tests: check en.xml has both Deselect unnecessary messages with a count

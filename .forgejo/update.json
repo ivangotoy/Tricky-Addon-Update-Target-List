@@ -1,7 +1,7 @@
 {
-  "version": "v5.0-beta.4-ci15",
-  "versionCode": 886,
-  "zipUrl": "https://git.digtvbg.com/ivangotoy/Tricky-Addon-Update-Target-List/releases/download/v5.0-beta.4-ci15/TrickyAddonModule-v5.0-beta.4-ci15.zip",
+  "version": "v5.0-beta.4-ci16",
+  "versionCode": 888,
+  "zipUrl": "https://git.digtvbg.com/ivangotoy/Tricky-Addon-Update-Target-List/releases/download/v5.0-beta.4-ci16/TrickyAddonModule-v5.0-beta.4-ci16.zip",
   "changelog": "https://git.digtvbg.com/ivangotoy/Tricky-Addon-Update-Target-List/raw/branch/main/.forgejo/changelog.md",
-  "zipSha256": "6a1beb6d4bb190ffd693f02d1707241a6bc17d750b39942125b4b0c94de8488a"
+  "zipSha256": "5f46c8b098ef771b737b06054310f5d8bd02fd539a36fa30650eb932dcc3913f"
 }
