@@ -23,7 +23,8 @@ export class CustomKeyboxProvider {
   #keybox: Keybox
   #fileSelector: FileSelector
   #snackbar: Snackbar
-  #currentEditName: string | null = null
+  // position in the stored entries of the entry being edited or removed (names may repeat)
+  #currentEditIndex: number | null = null
   #isReset = false
 
   constructor(keybox: Keybox, fileSelector: FileSelector, snackbar: Snackbar) {
@@ -39,7 +40,7 @@ export class CustomKeyboxProvider {
 
     document.getElementById('keybox-custom')!.onclick = () => {
       this.#resetDialogInputs()
-      this.#currentEditName = null
+      this.#currentEditIndex = null
       dialog.show()
     }
 
@@ -49,14 +50,14 @@ export class CustomKeyboxProvider {
 
     dialog.querySelector<MdTextButton>('#save-customkb')!.onclick = this.#saveEntry.bind(this)
     dialog.querySelector<MdTextButton>('#reset-customkb')!.onclick = () => this.#showRemoveDialog(true)
-    dialog.querySelector<MdTextButton>('#remove-customkb')!.onclick = () => this.#showRemoveDialog(false, this.#currentEditName)
+    dialog.querySelector<MdTextButton>('#remove-customkb')!.onclick = () => this.#showRemoveDialog(false, this.#currentEditIndex)
     dialog.querySelector<MdFilledTonalIconButton>('#customkb-import')!.onclick = this.#importConfig.bind(this)
     dialog.querySelector<MdFilledTonalIconButton>('#customkb-export')!.onclick = this.#exportConfig.bind(this)
 
     removeDialog.querySelector<MdTextButton>('#cancel-remove-customkb')!.onclick = () => {
       removeDialog.close()
       this.#isReset = false
-      this.#currentEditName = null
+      this.#currentEditIndex = null
     }
     removeDialog.querySelector<MdTextButton>('#confirm-remove-customkb')!.onclick = this.#removeEntry.bind(this)
 
@@ -94,7 +95,7 @@ export class CustomKeyboxProvider {
       menuItem.onclick = () => this.#fetchKeybox(entry.link, entry.script)
       menuItem.oncontextmenu = (e) => {
         e.preventDefault()
-        this.#showEditDialog(entry)
+        this.#showEditDialog(entry, index)
       }
     })
   }
@@ -164,7 +165,7 @@ export class CustomKeyboxProvider {
     }
   }
 
-  #showEditDialog(entry: CustomKeyboxEntry): void {
+  #showEditDialog(entry: CustomKeyboxEntry, index: number): void {
     const nameInput = document.getElementById('customkb-name-input') as HTMLInputElement | null
     const linkInput = document.getElementById('customkb-link-input') as HTMLInputElement | null
     const scriptInput = document.getElementById('customkb-script-input') as HTMLInputElement | null
@@ -177,7 +178,7 @@ export class CustomKeyboxProvider {
     document.querySelectorAll<HTMLElement>('#customkb-dialog .new').forEach(el => el.style.display = 'none')
     document.querySelectorAll<HTMLElement>('#customkb-dialog .old').forEach(el => el.style.display = '')
 
-    this.#currentEditName = entry.name
+    this.#currentEditIndex = index
     document.querySelector<MdDialog>('#customkb-dialog')!.show()
   }
 
@@ -221,10 +222,9 @@ export class CustomKeyboxProvider {
       script: scriptInput.value.trim()
     }
 
-    if (this.#currentEditName) {
-      const index = entries.findIndex(e => e.name === this.#currentEditName)
-      if (index !== -1) {
-        entries[index] = newEntry
+    if (this.#currentEditIndex !== null) {
+      if (this.#currentEditIndex < entries.length) {
+        entries[this.#currentEditIndex] = newEntry
       }
     } else {
       entries.push(newEntry)
@@ -247,20 +247,20 @@ export class CustomKeyboxProvider {
       return
     }
 
-    if (!this.#currentEditName) return
+    if (this.#currentEditIndex === null) return
 
-    const entries = this.#getEntries().filter(e => e.name !== this.#currentEditName)
+    const entries = this.#getEntries().filter((_, i) => i !== this.#currentEditIndex)
     this.#saveEntries(entries)
     this.renderEntries()
 
     document.querySelector<MdDialog>('#customkb-remove-dialog')!.close()
     this.#snackbar.show(i18n.t('prompt_custom_removed'), true)
-    this.#currentEditName = null
+    this.#currentEditIndex = null
   }
 
-  #showRemoveDialog(reset: boolean, name?: string | null): void {
+  #showRemoveDialog(reset: boolean, index?: number | null): void {
     this.#isReset = reset
-    this.#currentEditName = name ?? null
+    this.#currentEditIndex = index ?? null
 
     const singleEl = document.getElementById('customkb-remove-single')
     const resetEl = document.getElementById('customkb-reset')

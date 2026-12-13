@@ -837,6 +837,41 @@ const CASES = {
     ])
     expect('snackbar ok', shown, [true])
   },
+  // custom keybox entries may share a name: long-press edits and removes the entry pressed, the first one included
+  async 'customkb-same-name'() {
+    const store = new Map()
+    globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }
+    const { LOCAL_STORAGE_PREFIX } = await load('constant.ts')
+    const key = `${LOCAL_STORAGE_PREFIX}Customkb`
+    const link = (n) => `https://example.invalid/${n}`
+    store.set(key, JSON.stringify([{ name: 'Mirror', link: link('one'), script: '' }, { name: 'Mirror', link: link('two'), script: '' }, { name: 'Other', link: link('three'), script: '' }]))
+    const items = []
+    const els = new Map()
+    const el = (sel) => els.get(sel) ?? els.set(sel, {
+      value: '', close() {}, show() {}, style: {}, classList: new FakeClassList(), addEventListener() {}, setAttribute() {},
+      parentNode: { insertBefore: (item) => items.push(item) }, querySelector: (s) => el(s), querySelectorAll: () => [],
+    }).get(sel)
+    globalThis.document = {
+      getElementById: (id) => el(`#${id}`), querySelector: (s) => el(s), querySelectorAll: () => [],
+      createElement: () => ({ classList: new FakeClassList(), textContent: '' }),
+    }
+    const { CustomKeyboxProvider } = await load('keybox/custom.ts')
+    const provider = new CustomKeyboxProvider({}, {}, { show() {} })
+    provider.bind({ querySelector: (s) => el(s) })
+    provider.renderEntries()
+    const links = () => JSON.parse(store.get(key)).map(e => e.link)
+    const press = (i) => items.slice(-links().length)[i].oncontextmenu({ preventDefault() {} })
+    const edit = (i, to) => { press(i); el('#customkb-link-input').value = to; el('#save-customkb').onclick() }
+    const remove = (i) => { press(i); el('#remove-customkb').onclick(); el('#confirm-remove-customkb').onclick() }
+    edit(1, link('two-edited'))
+    expect('after editing the second "Mirror"', links(), [link('one'), link('two-edited'), link('three')])
+    edit(0, link('one-edited'))
+    expect('after editing the first entry', links(), [link('one-edited'), link('two-edited'), link('three')])
+    remove(1)
+    expect('after removing the second "Mirror"', links(), [link('one-edited'), link('three')])
+    remove(0)
+    expect('after removing the first entry', links(), [link('three')])
+  },
 
   // the downloaders run as root: their PATH holds no app-writable directory (the Termux app's bin was one)
   async 'download-path'() {
