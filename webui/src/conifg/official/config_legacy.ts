@@ -1,6 +1,7 @@
 import type { MdOutlinedTextField } from '@material/web/all'
 import { file } from '../../file'
 import { isDev } from '../../utils/dev'
+import { Comments } from '../comments'
 import { Config, PolicySchema } from '../config'
 import type { ConfigData, Policy } from '../config'
 
@@ -66,8 +67,13 @@ function splitPackageBlocks(raw: string): [string, string] {
   return idx === -1 ? [raw, ''] : [lines.slice(0, idx).join('\n'), lines.slice(idx).join('\n').trim()]
 }
 
-function serializeTarget(target: string[]): string {
-  return target.join('\n')
+// comment key of a target.txt line: the package (mode suffix stripped) or the [keybox.xml] line
+function targetKey(line: string) {
+  return { section: '', key: line.replace(/[!?]$/, '') }
+}
+
+function serializeTarget(target: string[], comments: Comments): string {
+  return comments.apply(target.map(entry => ({ ...targetKey(entry), text: entry }))).join('\n')
 }
 
 function isNoOpPolicy(policy: Policy | undefined | null): boolean {
@@ -186,10 +192,13 @@ export class ConfigLegacy extends Config {
   #packageBlocks = ''
   // default policy as read: a save that did not change it leaves security_patch.txt (values, comments) untouched
   #readPolicy: string | null = null
+  // target.txt '#' lines as read, written back by write()
+  #targetComments = new Comments()
 
   override async read(): Promise<void> {
     this.clearReadFailure()
     this.#packageBlocks = ''
+    this.#targetComments = new Comments()
     const data: ConfigData = {}
 
     if (isDev()) {
@@ -203,6 +212,7 @@ export class ConfigLegacy extends Config {
       try {
         const targetRaw = await file.read(this.CONFIG_FILE)
         data.target = parseTarget(targetRaw)
+        this.#targetComments = Comments.read(targetRaw, targetKey)
         // without leaf-hack mode a `pkg?` line is the app in auto mode, written back as `pkg`
         if (!this.patchFile) data.target = data.target.map(entry => entry.replace(/\?$/, ''))
       } catch {
@@ -256,7 +266,7 @@ export class ConfigLegacy extends Config {
     const writeTasks: Promise<void>[] = []
 
     if (data.target) {
-      writeTasks.push(file.write(this.CONFIG_FILE, serializeTarget(data.target)))
+      writeTasks.push(file.write(this.CONFIG_FILE, serializeTarget(data.target, this.#targetComments)))
     }
 
     const policyNow = JSON.stringify(data.default_policy ?? null)

@@ -737,6 +737,52 @@ const CASES = {
     await b.read()
     expect('read after save', b.get(), want)
   },
+  // config.ini '#' lines survive a save: in place, above the next target when theirs is unticked, below
+  // [target] when no target is left; a removed per-app section takes its comments with it
+  async 'ini-comments'() {
+    const path = '/data/adb/tricky_store/config.ini'
+    const file = [
+      '# written by hand', '[default_policy]', 'os_patch = prop', '# pinned date', 'vendor_patch=20260505', '',
+      '[target]', '# banking apps', 'com.example.one', 'com.example.two', '# games', 'com.example.three?', '# last one', 'com.example.four',
+      '[com.example.two]', '# keep in sync', 'os_patch = 202605', '# the end', '',
+    ].join('\n')
+    const { ConfigIni } = await load('conifg/official/config_ini.ts')
+    const save = async (change) => {
+      put(path, file)
+      const c = new ConfigIni()
+      await c.read()
+      change(c)
+      await c.write()
+      return get(path).split('\n')
+    }
+    const head = ['# written by hand', '[default_policy]', 'os_patch = prop', '# pinned date', 'vendor_patch = 20260505', '[target]']
+    expect('unchanged save', await save(() => {}), [...head,
+      '# banking apps', 'com.example.one', 'com.example.two', '# games', 'com.example.three?', '# last one', 'com.example.four',
+      '[com.example.two]', '# keep in sync', 'os_patch = 202605', '# the end', ''])
+    expect('first, third and last target unticked, a mode set, the app section removed', await save((c) => {
+      c.set('target', ['com.example.two!'])
+      c.set('com.example.two', undefined)
+    }), [...head, '# banking apps', 'com.example.two!', '# games', '# last one', '# the end', ''])
+    expect('every target unticked', await save((c) => c.set('target', [])),
+      [...head, '# banking apps', '# games', '# last one', '[com.example.two]', '# keep in sync', 'os_patch = 202605', '# the end', ''])
+  },
+  // target.txt '#' lines survive a save the same way; with no target left they stay at the top
+  async 'legacy-target-comments'() {
+    const path = '/data/adb/tricky_store/target.txt'
+    const file = '# my apps\ncom.example.one\ncom.example.two\n# games\ncom.example.three!\n# tail\n'
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const save = async (change) => {
+      put(path, file)
+      const c = new ConfigLegacy()
+      await c.read()
+      change(c)
+      await c.write()
+      return get(path)
+    }
+    expect('unchanged save', await save(() => {}), file)
+    expect('first and last target unticked', await save((c) => c.set('target', ['com.example.two'])), '# my apps\ncom.example.two\n# games\n# tail\n')
+    expect('every target unticked', await save((c) => c.set('target', [])), '# my apps\n# games\n# tail\n')
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')

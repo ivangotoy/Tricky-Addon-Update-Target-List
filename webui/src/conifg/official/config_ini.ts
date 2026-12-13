@@ -1,6 +1,8 @@
 import type { MdOutlinedTextField } from '@material/web/all'
 import { file } from '../../file'
 import { isDev } from '../../utils/dev'
+import { Comments } from '../comments'
+import type { KeyedLine, OutputLine } from '../comments'
 import { Config, PolicySchema } from '../config'
 import type { ConfigData } from '../config'
 
@@ -37,25 +39,44 @@ function parseConfig(raw: string): ConfigData {
   return config
 }
 
-function serializeConfig(config: ConfigData): string {
-  const lines: string[] = []
+// comment keys: a target by its package (mode suffix stripped), a setting by its section and name
+function entryKey(section: string, line: string): KeyedLine {
+  if (section === 'target') return { section, key: `target\n${line.replace(/[!?]$/, '')}` }
+  const eqIdx = line.indexOf('=')
+  return { section, key: `${section}\n${eqIdx > 0 ? line.slice(0, eqIdx).trim() : line}` }
+}
+
+function lineKeys(): (trimmed: string) => KeyedLine {
+  let section: string | null = null
+  return (trimmed) => {
+    const sectionMatch = trimmed.match(/^\[(.+)\]$/)
+    if (sectionMatch) {
+      section = sectionMatch[1]
+      return { section: null, key: `[${section}]` }
+    }
+    return section === null ? { section: null, key: `\n${trimmed}` } : entryKey(section, trimmed)
+  }
+}
+
+function serializeConfig(config: ConfigData, comments: Comments): string {
+  const lines: OutputLine[] = []
 
   for (const [section, data] of Object.entries(config)) {
     if (data === undefined) continue
-    lines.push(`[${section}]`)
+    lines.push({ section: null, key: `[${section}]`, text: `[${section}]` })
 
     if (section === 'target' && Array.isArray(data)) {
       for (const entry of data) {
-        lines.push(entry)
+        lines.push({ ...entryKey(section, entry), text: entry })
       }
     } else if (typeof data === 'object') {
       for (const [key, value] of Object.entries(data as Record<string, string | boolean>)) {
-        lines.push(`${key} = ${value}`)
+        lines.push({ ...entryKey(section, key), text: `${key} = ${value}` })
       }
     }
   }
 
-  return lines.join('\n')
+  return comments.apply(lines, section => `[${section}]`).join('\n')
 }
 
 const MIN_SUPPORTED_VERSION = 246
@@ -111,8 +132,12 @@ export class ConfigIni extends Config {
 
   override readonly policySchema: PolicySchema = INI_POLICY_SCHEMA
 
+  // the file's '#' lines as read, written back by write()
+  #comments = new Comments()
+
   override async read(): Promise<void> {
     this.clearReadFailure()
+    this.#comments = new Comments()
     if (isDev()) {
       this.set({
         default_policy: { os_patch: 'no', vendor_patch: 'no', boot_patch: 'no' },
@@ -132,6 +157,7 @@ export class ConfigIni extends Config {
     try {
       const raw = await file.read(this.CONFIG_FILE)
       this.set(parseConfig(raw))
+      this.#comments = Comments.read(raw, lineKeys())
     } catch {
       await this.readFailed(this.CONFIG_FILE)
       this.set({
@@ -143,7 +169,7 @@ export class ConfigIni extends Config {
 
   override async write(): Promise<void> {
     this.assertWritable()
-    const raw = serializeConfig(this.get())
+    const raw = serializeConfig(this.get(), this.#comments)
     await file.write(this.CONFIG_FILE, raw)
   }
 
