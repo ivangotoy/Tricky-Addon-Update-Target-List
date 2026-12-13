@@ -87,7 +87,7 @@ check "module-ci.conf build() runs tests/run.sh before the build" awk '
     END { exit !(t && p && t < p) }' "$ROOT/.forgejo/module-ci.conf"
 check "module-ci.conf patches exactly 4 strings" [ "$(grep -c '^    ("' "$ROOT/.forgejo/module-ci.conf")" = 4 ]
 
-# ---------------------------------------------------------------- release_files (zip sha256 into update.json)
+# ---------------------------------------------------------------- release_files (zip sha256 into update.json, release notes)
 # Replays module-ci.sh's update.json step (load_conf and the block from the update.json mkdir to the release_files fi,
 # both cut verbatim from the script by content, not line numbers)
 # plus its commit, in a scratch repo, with a made-up release and fixture zip.
@@ -98,25 +98,33 @@ check "module-ci.sh update.json step found (writes update.json, runs release_fil
 if have bash && have python3 && have git; then
     RT="$W/release"; mkdir -p "$RT/repo"
     printf 'fixture zip bytes\n' > "$RT/Mod-v1.0-ci7.zip"
-    (
-        cd "$RT/repo" && export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+    fx_git() {
+        export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
             GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@example.invalid GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@example.invalid
+    }
+    # rel <version> <source sha>: in the current repo, tag the source (the publish step) and run the step on HEAD
+    # (the newest main, which may be past the source), then commit like module-ci.sh
+    rel() {
+        git tag "$1" "$2" && bash -c 'set -euo pipefail
+            REPOSITORY=owner/repo SERVER_URL=https://forge.example.invalid SRC_SHA="$6"
+            eval "$(sed -n "/^load_conf() {\$/,/^}\$/p" "$1")"
+            load_conf "$2"
+            VERSION="$5" VC=123 ZIP="$3" ZIP_NAME="Mod-$5.zip" TAG="$5" BUILT_VERSION=v1.0
+            ZIP_URL="https://forge.example.invalid/owner/repo/releases/download/$5/Mod-$5.zip"
+            CHANGELOG_URL=https://forge.example.invalid/owner/repo/raw/commit/0000000000000000000000000000000000000000/changelog.md
+            UPDATE_URL=https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/update.json BODY=body
+            ZIP_SHA="$(sha256sum "$ZIP" | cut -d" " -f1)"
+            eval "$(cat "$4")"
+            git commit -q -m "update.json: $VERSION (versionCode $VC)"' sh "$CI" "$ROOT/.forgejo/module-ci.conf" "$RT/Mod-v1.0-ci7.zip" "$W/release-step.sh" "$1" "$2"
+    }
+    (
+        cd "$RT/repo" && fx_git
         git init -q -b main . && git commit -q --allow-empty -m init &&
         mkdir .forgejo && printf '{}\n' > .forgejo/update.json && printf '### v1.0-ci6\n\n- old change\n' > .forgejo/changelog.md &&
         git add .forgejo && git commit -q -m 'update.json: v1.0-ci6 (versionCode 120)' &&
         git commit -q --allow-empty -m 'feat: one' && git checkout -q -b side && git commit -q --allow-empty -m 'fix: two' &&
         git checkout -q main && git merge -q --no-ff -m 'Merge side' side &&
-        bash -c 'set -euo pipefail
-            REPOSITORY=owner/repo SERVER_URL=https://forge.example.invalid SRC_SHA="$(git rev-parse HEAD)"
-            eval "$(sed -n "/^load_conf() {\$/,/^}\$/p" "$1")"
-            load_conf "$2"
-            VERSION=v1.0-ci7 VC=123 ZIP="$3" ZIP_NAME=Mod-v1.0-ci7.zip TAG=v1.0-ci7 BUILT_VERSION=v1.0
-            ZIP_URL=https://forge.example.invalid/owner/repo/releases/download/v1.0-ci7/Mod-v1.0-ci7.zip
-            CHANGELOG_URL=https://forge.example.invalid/owner/repo/raw/commit/0000000000000000000000000000000000000000/changelog.md
-            UPDATE_URL=https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/update.json BODY=body
-            ZIP_SHA="$(sha256sum "$ZIP" | cut -d" " -f1)"
-            eval "$(cat "$4")"
-            git commit -q -m "update.json: $VERSION (versionCode $VC)"' sh "$CI" "$ROOT/.forgejo/module-ci.conf" "$RT/Mod-v1.0-ci7.zip" "$W/release-step.sh" &&
+        rel v1.0-ci7 "$(git rev-parse HEAD)" &&
         git show HEAD:.forgejo/changelog.md > "$RT/notes.md" && git show HEAD:.forgejo/update.json
     ) > "$RT/update.json" 2> "$RT/err"
     check "release step commits a valid update.json with the 4 fields, zipSha256 of the zip and the fork release notes URL" python3 -I -c '
@@ -130,6 +138,26 @@ sys.exit(0 if d == want else "got %r" % d)' "$RT/update.json" "$RT/Mod-v1.0-ci7.
     # the update dialog (webui/src/update.ts) shows the section whose line is exactly "### <version>"
     check "release step commits .forgejo/changelog.md: this release's section (non-merge commits since the last update.json commit) above the older ones" \
         sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci7\n\n- fix: two\n- feat: one\n\n### v1.0-ci6\n\n- old change")" ]' sh "$RT/notes.md"
+    # ci8 is built from s8 while a fix lands on main, so its update.json commit sits above the fix; ci9 must
+    # still list the fix (it starts at ci8's tag) without the update.json commit; ci10 is dispatched on ci9's
+    # update.json commit, with nothing new
+    (
+        cd "$RT/repo" && fx_git
+        git commit -q --allow-empty -m 'feat: s8' && s8=$(git rev-parse HEAD) &&
+        git commit -q --allow-empty -m 'fix: pushed while v1.0-ci8 runs' && rel v1.0-ci8 "$s8" &&
+        git commit -q --allow-empty -m 'feat: after' && rel v1.0-ci9 "$(git rev-parse HEAD)" &&
+        rel v1.0-ci10 "$(git rev-parse HEAD)" && git show HEAD:.forgejo/changelog.md
+    ) > "$RT/notes-race.md" 2>> "$RT/err"
+    check "release notes start at the previous release's tag: a commit pushed while a release runs is in the next section, update.json commits are not, nothing new is \"- no new commits\"" \
+        sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci10\n\n- no new commits\n\n### v1.0-ci9\n\n- feat: after\n- fix: pushed while v1.0-ci8 runs\n\n### v1.0-ci8\n\n- feat: s8\n\n### v1.0-ci7\n\n- fix: two\n- feat: one\n\n### v1.0-ci6\n\n- old change")" ]' sh "$RT/notes-race.md"
+    mkdir "$RT/first"
+    (
+        cd "$RT/first" && fx_git
+        git init -q -b main . && git commit -q --allow-empty -m init && git commit -q --allow-empty -m 'feat: a' &&
+        rel v1.0-ci1 "$(git rev-parse HEAD)" && git show HEAD:.forgejo/changelog.md
+    ) > "$RT/notes-first.md" 2>> "$RT/err"
+    check "first release (no update.json, no changelog.md yet): the section lists every commit" \
+        sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci1\n\n- feat: a\n- init")" ]' sh "$RT/notes-first.md"
 else
     sk "release_files replay (needs bash, python3, git)"
 fi
