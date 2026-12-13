@@ -665,6 +665,7 @@ if have node; then
     wn boot-hash-live "dialog/prop.ts: the boot hash set live is the value module/prop.sh applies from the saved boot_hash"
     wn keybox-repo-browser "keybox/repo/repo.ts: the third-party keybox repo opens in the browser, never framed next to the root bridge"
     wn customkb-import "keybox/custom.ts: an imported config never replaces an existing entry and brings no script (run as root on tap)"
+    wn policy-header "app_list.ts: the policy dialog header shows the app label as text, the package below it"
     wn ini-comments "config_ini.ts: config.ini comment lines survive a save (in place, moved down with an unticked target, gone with a removed app section)"
     wn legacy-target-comments "config_legacy.ts: target.txt comment lines survive a save (in place, moved down with an unticked target)"
     wn customkb-same-name "keybox/custom.ts: with entries that share a name, long-press edits and removes the entry pressed (the first one too)"

@@ -676,6 +676,47 @@ const CASES = {
       expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
     }
   },
+  // the per-app policy dialog header shows the app label as text (a label is app-controlled), the package below it
+  async 'policy-header'() {
+    const label = '<img src=x onerror="alert(1)">'
+    const pkg = 'com.example.a'
+    globalThis.__taPm = {
+      listPackages: async () => [pkg],
+      getPackagesInfo: async (pkgs) => pkgs.map(p => ({ packageName: p, appLabel: label, isSystem: false, userId: 0 })),
+    }
+    globalThis.localStorage = { getItem: () => null, setItem() {} }
+    globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+    let header = null
+    const ids = new Map()
+    const byId = (id) => ids.get(id) ?? ids.set(id, {
+      id, onclick: null, show() { this.shown = true }, close() {}, addEventListener() {},
+      querySelector: () => null, querySelectorAll: () => [], getOpenAnimation() { return {} }, getCloseAnimation() { return {} },
+      replaceChildren: (...nodes) => { header = nodes }, set innerHTML(v) { header = ['innerHTML', v] },
+    }).get(id)
+    let listener = null
+    const card = {
+      dataset: { package: pkg }, classList: new FakeClassList(),
+      addEventListener: (ev, f) => { if (ev === 'contextmenu') listener = f },
+      querySelector: (s) => (s === 'md-checkbox' ? { checked: true, classList: new FakeClassList() } : s === '.app-name' ? { textContent: label } : null),
+    }
+    globalThis.document = {
+      getElementById: (id) => (id === 'custom-policy-dialog' && !ids.has('inserted') ? null : byId(id)),
+      createElement: (tag) => (tag === 'br' ? { tag: 'br' } : { set innerHTML(v) {}, get firstElementChild() { return {} } }),
+      createDocumentFragment: () => ({ appendChild() {} }),
+    }
+    const { ConfigIni } = await load('conifg/official/config_ini.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    const c = new ConfigIni()
+    c.set({ target: [pkg] })
+    const a = new AppList(c, {}, { show() {} })
+    await a.fetch()
+    a.appendTo({ insertAdjacentHTML: () => ids.set('inserted', {}) })
+    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, querySelectorAll: (s) => (s === '.card' ? [card] : []) })
+    if (!listener) fail('no contextmenu listener on the card')
+    listener({ preventDefault() {} })
+    expect('policy dialog header nodes', header, [label, { tag: 'br' }, pkg])
+    expect('dialog shown', byId('custom-policy-dialog').shown, true)
+  },
   // a stable check still waiting for update.json when the channel is set to disable (cancelChecks) neither shows
   // the module nor reports an update; overlapping checks, and a check started after the cancel, both report it
   async 'update-check-superseded'() {
