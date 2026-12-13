@@ -613,6 +613,7 @@ if have node; then
     wn local-not-keybox "keybox.ts setLocalKey: a picked file that is not XML or not a keybox says so and leaves keybox.xml; a keybox file is set"
     wn deselect-feedback "app_list.ts deselectUnnecessary: the snackbar gives the number of apps deselected and says when the online list was unavailable"
     wn about-no-locales-button "dialog/about.ts: no translation bundle button (the locale hot-update is off, the button could never update)"
+    wn ini-roundtrip "config_ini.ts: config.ini read, saved and read again keeps sections, targets with ! and ?, per-app policies; a comment is no target"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"

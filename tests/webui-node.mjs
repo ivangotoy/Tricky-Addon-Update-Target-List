@@ -688,6 +688,28 @@ const CASES = {
     if (!html.includes('id="github"')) fail('About markup not rendered')
     expect('translation bundle button', html.includes('id="locales"'), false)
   },
+  // TrickyStore config.ini (ConfigIni): what a save writes reads back as the same configuration
+  async 'ini-roundtrip'() {
+    const path = '/data/adb/tricky_store/config.ini'
+    put(path, [
+      '# written by hand', '[default_policy]', 'os_patch = prop', 'vendor_patch=20260505', 'boot_patch = no', '',
+      '[target]', '# banking apps', 'com.example.one', '  com.example.two!  ', 'com.example.three?', '',
+      '[com.example.two]', 'os_patch = 202605', 'boot_patch = prop',
+    ].join('\n'))
+    const want = {
+      default_policy: { os_patch: 'prop', vendor_patch: '20260505', boot_patch: 'no' },
+      target: ['com.example.one', 'com.example.two!', 'com.example.three?'],
+      'com.example.two': { os_patch: '202605', boot_patch: 'prop' },
+    }
+    const { ConfigIni } = await load('conifg/official/config_ini.ts')
+    const a = new ConfigIni()
+    await a.read()
+    expect('read', a.get(), want)
+    await a.write()
+    const b = new ConfigIni()
+    await b.read()
+    expect('read after save', b.get(), want)
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')
