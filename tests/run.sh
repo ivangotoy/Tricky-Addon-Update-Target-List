@@ -101,28 +101,35 @@ if have bash && have python3 && have git; then
     (
         cd "$RT/repo" && export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
             GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@example.invalid GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@example.invalid
-        git init -q . && git commit -q --allow-empty -m init &&
+        git init -q -b main . && git commit -q --allow-empty -m init &&
+        mkdir .forgejo && printf '{}\n' > .forgejo/update.json && printf '### v1.0-ci6\n\n- old change\n' > .forgejo/changelog.md &&
+        git add .forgejo && git commit -q -m 'update.json: v1.0-ci6 (versionCode 120)' &&
+        git commit -q --allow-empty -m 'feat: one' && git checkout -q -b side && git commit -q --allow-empty -m 'fix: two' &&
+        git checkout -q main && git merge -q --no-ff -m 'Merge side' side &&
         bash -c 'set -euo pipefail
-            REPOSITORY=owner/repo
+            REPOSITORY=owner/repo SERVER_URL=https://forge.example.invalid SRC_SHA="$(git rev-parse HEAD)"
             eval "$(sed -n "/^load_conf() {\$/,/^}\$/p" "$1")"
             load_conf "$2"
-            VERSION=v1.0-ci7 VC=123 ZIP="$3" ZIP_NAME=Mod-v1.0-ci7.zip TAG=v1.0-ci7 BUILT_VERSION=v1.0 SRC_SHA=0000000000000000000000000000000000000000
+            VERSION=v1.0-ci7 VC=123 ZIP="$3" ZIP_NAME=Mod-v1.0-ci7.zip TAG=v1.0-ci7 BUILT_VERSION=v1.0
             ZIP_URL=https://forge.example.invalid/owner/repo/releases/download/v1.0-ci7/Mod-v1.0-ci7.zip
             CHANGELOG_URL=https://forge.example.invalid/owner/repo/raw/commit/0000000000000000000000000000000000000000/changelog.md
             UPDATE_URL=https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/update.json BODY=body
             ZIP_SHA="$(sha256sum "$ZIP" | cut -d" " -f1)"
             eval "$(cat "$4")"
             git commit -q -m "update.json: $VERSION (versionCode $VC)"' sh "$CI" "$ROOT/.forgejo/module-ci.conf" "$RT/Mod-v1.0-ci7.zip" "$W/release-step.sh" &&
-        git show HEAD:.forgejo/update.json
+        git show HEAD:.forgejo/changelog.md > "$RT/notes.md" && git show HEAD:.forgejo/update.json
     ) > "$RT/update.json" 2> "$RT/err"
-    check "release step commits a valid update.json with the 4 fields and zipSha256 of the zip" python3 -I -c '
+    check "release step commits a valid update.json with the 4 fields, zipSha256 of the zip and the fork release notes URL" python3 -I -c '
 import hashlib, json, sys
 d = json.load(open(sys.argv[1]))
 want = {"version": "v1.0-ci7", "versionCode": 123,
         "zipUrl": "https://forge.example.invalid/owner/repo/releases/download/v1.0-ci7/Mod-v1.0-ci7.zip",
-        "changelog": "https://forge.example.invalid/owner/repo/raw/commit/0000000000000000000000000000000000000000/changelog.md",
+        "changelog": "https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/changelog.md",
         "zipSha256": hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest()}
 sys.exit(0 if d == want else "got %r" % d)' "$RT/update.json" "$RT/Mod-v1.0-ci7.zip"
+    # the update dialog (webui/src/update.ts) shows the section whose line is exactly "### <version>"
+    check "release step commits .forgejo/changelog.md: this release's section (non-merge commits since the last update.json commit) above the older ones" \
+        sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci7\n\n- fix: two\n- feat: one\n\n### v1.0-ci6\n\n- old change")" ]' sh "$RT/notes.md"
 else
     sk "release_files replay (needs bash, python3, git)"
 fi
