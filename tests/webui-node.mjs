@@ -721,8 +721,8 @@ const CASES = {
     expect('policy dialog header nodes', header, [label, { tag: 'br' }, pkg])
     expect('dialog shown', byId('custom-policy-dialog').shown, true)
   },
-  // a stable check still waiting for update.json when the channel is set to disable (cancelChecks) neither shows
-  // the module nor reports an update; overlapping checks, and a check started after the cancel, both report it
+  // a stable check still waiting for update.json when the channel is set to disable (cancelChecks) does not show
+  // the module (it still reports what it found); overlapping checks and a check started after the cancel report it too
   async 'update-check-superseded'() {
     const base = '/data/adb/modules/TA_utl'
     put(`${base}/common/update/module.prop`, 'versionCode=1\n')
@@ -736,7 +736,7 @@ const CASES = {
     const cancelled = um.checkUpdate('stable')
     um.cancelChecks()
     pending.shift()()
-    expect('check cancelled by disable', (await cancelled).available, false)
+    expect('check cancelled by disable reports what it found', (await cancelled).available, true)
     await settle()
     expect('module.prop after a cancelled check', shown(), false)
     const older = um.checkUpdate('stable')

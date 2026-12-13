@@ -670,7 +670,7 @@ if have node; then
     wn legacy-target-comments "config_legacy.ts: target.txt comment lines survive a save (in place, moved down with an unticked target)"
     wn customkb-same-name "keybox/custom.ts: with entries that share a name, long-press edits and removes the entry pressed (the first one too)"
     wn download-path "cli.ts downloadFile: curl and busybox wget run as root with no app-writable directory in PATH"
-    wn update-check-superseded "update.ts: a stable check overtaken by turning updates off shows no module and reports no update, overlapping checks both report it"
+    wn update-check-superseded "update.ts: a stable check overtaken by turning updates off leaves module.prop alone, overlapping checks both report the update"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
     # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)
     if have bash; then wn file-selector-backslash "file_selector.ts: a file name with a backslash is listed and opened as it is under an echo that expands escapes"

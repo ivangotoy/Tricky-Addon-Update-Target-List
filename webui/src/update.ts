@@ -22,8 +22,8 @@ export interface UpdateInfo {
 export class UpdateManager {
   #cli: Cli
   #config: Config
-  // bumped by cancelChecks() (updates turned off): a stable check started before it changes nothing when
-  // update.json arrives (no module.prop copy, reports no update)
+  // bumped by cancelChecks() (updates turned off): a stable check started before it leaves module.prop alone
+  // when update.json arrives (what it reports is left to the caller, which knows the channel now)
   #checkSeq = 0
 
   constructor(cli: Cli, config: Config) {
@@ -80,9 +80,8 @@ export class UpdateManager {
 
       const data = (await response.json()) as { versionCode: number; version: string }
       const localVersionCode = await this.#getLocalVersionCode()
-      if (seq !== this.#checkSeq) return { available: false, version: null, versionCode: null }
 
-      this.showModule(data.versionCode > localVersionCode)
+      if (seq === this.#checkSeq) this.showModule(data.versionCode > localVersionCode)
 
       return {
         available: data.versionCode > localVersionCode,

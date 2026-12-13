@@ -157,6 +157,8 @@ async function checkUpdate(): Promise<void> {
   }
   try {
     const info = await updateManager.checkUpdate(channel as 'stable' | 'canary')
+    // updates turned off while this check waited: the card stays as the disable path left it
+    if (localStorage.getItem(`${LOCAL_STORAGE_PREFIX}UpdateChannel`) === 'disable') return
     updateCard.classList.toggle('hide', !info.available)
     if (!info.available) return
     snackbar.show(i18n.t('prompt_new_update'))
