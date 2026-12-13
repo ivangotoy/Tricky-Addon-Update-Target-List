@@ -675,6 +675,10 @@ const CASES = {
       expect(`target (online ${online})`, c.get('target'), ['com.example.keep'])
       expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
     }
+    const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
+    for (const k of ['prompt_deselected_unnecessary', 'prompt_deselected_unnecessary_local']) {
+      expect(`en.xml defines ${k} with a count`, new RegExp(`<string name="${k}">[^<]*%d`).test(xml), true)
+    }
   },
   // the per-app policy dialog header shows the app label as text (a label is app-controlled), the package below it
   async 'policy-header'() {
