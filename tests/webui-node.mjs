@@ -619,6 +619,17 @@ const CASES = {
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     expect('en.xml defines prompt_update_integrity_fail', xml.includes('<string name="prompt_update_integrity_fail">'), true)
   },
+  // Help lists every Set Keybox entry, including Repo, which only opens an external site in the browser
+  async 'help-keybox-repo'() {
+    let html = ''
+    globalThis.document = { createElement: () => ({ set innerHTML(v) { html = v }, content: { querySelector: () => ({}) } }) }
+    const { HelpDialog } = await load('dialog/help.ts')
+    new HelpDialog({ linkRedirect() {} }).getElement()
+    const items = [...html.matchAll(/<li data-i18n="(help_set_keybox_[a-z]+)"><\/li>/g)].map(m => m[1])
+    expect('Set Keybox help entries', items, ['help_set_keybox_aosp', 'help_set_keybox_unknown', 'help_set_keybox_local', 'help_set_keybox_custom', 'help_set_keybox_repo'])
+    const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
+    for (const k of items) expect(`en.xml defines ${k}`, xml.includes(`<string name="${k}">`), true)
+  },
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')

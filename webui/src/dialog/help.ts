@@ -42,6 +42,7 @@ export class HelpDialog {
               <li data-i18n="help_set_keybox_unknown"></li>
               <li data-i18n="help_set_keybox_local"></li>
               <li data-i18n="help_set_keybox_custom"></li>
+              <li data-i18n="help_set_keybox_repo"></li>
             </ul>
           </div>
           <div class="instruction">

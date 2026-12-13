@@ -19,6 +19,7 @@
     <string name="help_set_keybox_unknown">**Unknown** - self-signed and not valid for Play Integrity verdict.</string>
     <string name="help_set_keybox_local">**Local** - select keybox from your device.</string>
     <string name="help_set_keybox_custom">**Custom** - custom keybox provider via online fetching.</string>
+    <string name="help_set_keybox_repo">**Repo** - opens an external keybox site in the browser. Save the keybox file to Download there, then choose it with **Local**, which opens the Download folder.</string>
     <string name="help_set_default_policy">Set Default Policy</string>
     <string name="help_set_default_policy_description">Formerly `Set Security Patch`. Config default policy for all targeted apps, Leave blank or `no` to disable, `prop` to keep consist with system prop.</string>
     <string name="help_prop_settings">Prop Settings</string>
