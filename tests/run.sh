@@ -181,6 +181,14 @@ sys.exit(0 if d == want else "got %r" % d)' "$RT/update.json" "$RT/Mod-v1.0-ci7.
     ) > "$RT/notes-first.md" 2>> "$RT/err"
     check "first release (no update.json, no changelog.md yet): the section lists every commit" \
         sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci1\n\n- feat: a\n- init")" ]' sh "$RT/notes-first.md"
+    # the previous release's tag moved to a commit outside the released history: the last update.json commit is the start
+    (
+        cd "$RT/first" && fx_git
+        git tag -d v1.0-ci1 > /dev/null && git checkout -q --orphan stray && git commit -q --allow-empty -m stray && git tag v1.0-ci1 &&
+        git checkout -q main && git commit -q --allow-empty -m 'feat: b' && rel v1.0-ci2 "$(git rev-parse HEAD)" && git show HEAD:.forgejo/changelog.md
+    ) > "$RT/notes-moved.md" 2>> "$RT/err"
+    check "release notes: a previous tag outside the released history is not the start" \
+        sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci2\n\n- feat: b\n\n### v1.0-ci1\n\n- feat: a\n- init")" ]' sh "$RT/notes-moved.md"
 else
     sk "release_files replay (needs bash, python3, git)"
 fi
