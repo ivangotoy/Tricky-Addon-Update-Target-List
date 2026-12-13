@@ -676,6 +676,35 @@ const CASES = {
       expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
     }
   },
+  // a stable check still waiting for update.json when the channel is set to disable (cancelChecks) or a newer
+  // check starts neither shows the module nor reports an update; the latest check does
+  async 'update-check-superseded'() {
+    const base = '/data/adb/modules/TA_utl'
+    put(`${base}/common/update/module.prop`, 'versionCode=1\n')
+    const pending = []
+    globalThis.fetch = () => new Promise(resolve => pending.push(() => resolve({ ok: true, status: 200, json: async () => ({ versionCode: 999, version: 'v9' }) })))
+    const cli = { getBasePath: async () => base, grepProp: async () => '1' }
+    const { UpdateManager } = await load('update.ts')
+    const um = new UpdateManager(cli, { isModuleVisible: false })
+    const settle = () => new Promise(r => setTimeout(r, 300))
+    const shown = () => existsSync(dev(`${base}/module.prop`))
+    const cancelled = um.checkUpdate('stable')
+    um.cancelChecks()
+    pending.shift()()
+    expect('check cancelled by disable', (await cancelled).available, false)
+    await settle()
+    expect('module.prop after a cancelled check', shown(), false)
+    const older = um.checkUpdate('stable')
+    const newer = um.checkUpdate('stable')
+    pending.shift()()
+    expect('older of two checks', (await older).available, false)
+    await settle()
+    expect('module.prop after the older check', shown(), false)
+    pending.shift()()
+    expect('latest check', (await newer).available, true)
+    await settle()
+    expect('module.prop after the latest check', shown(), true)
+  },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {
     let html = ''

@@ -22,6 +22,9 @@ export interface UpdateInfo {
 export class UpdateManager {
   #cli: Cli
   #config: Config
+  // bumped by every check and by cancelChecks(): a stable check that is no longer the latest one when
+  // update.json arrives changes nothing (no module.prop copy, reports no update)
+  #checkSeq = 0
 
   constructor(cli: Cli, config: Config) {
     this.#cli = cli
@@ -50,7 +53,12 @@ export class UpdateManager {
     } catch {}
   }
 
+  cancelChecks(): void {
+    this.#checkSeq++
+  }
+
   async checkUpdate(channel: 'stable' | 'canary'): Promise<UpdateInfo> {
+    this.#checkSeq++
     if (channel === 'stable') return this.#checkStableUpdate()
     return this.#checkCanaryUpdate()
   }
@@ -66,12 +74,14 @@ export class UpdateManager {
   }
 
   async #checkStableUpdate(): Promise<UpdateInfo> {
+    const seq = this.#checkSeq
     try {
       const response = await fetch(UPDATE_JSON_URL, { signal: AbortSignal.timeout(30000) })
       if (!response.ok) return { available: false, version: null, versionCode: null }
 
       const data = (await response.json()) as { versionCode: number; version: string }
       const localVersionCode = await this.#getLocalVersionCode()
+      if (seq !== this.#checkSeq) return { available: false, version: null, versionCode: null }
 
       this.showModule(data.versionCode > localVersionCode)
 

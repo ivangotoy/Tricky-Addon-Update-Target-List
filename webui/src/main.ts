@@ -150,6 +150,7 @@ const updateManager = new UpdateManager(cli, config)
 async function checkUpdate(): Promise<void> {
   const channel = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}UpdateChannel`) || 'stable'
   if (channel === 'disable') {
+    updateManager.cancelChecks()
     updateManager.showModule(false)
     updateCard.classList.add('hide')
     return
