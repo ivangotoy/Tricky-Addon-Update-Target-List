@@ -230,6 +230,19 @@ check "customize.sh Magisk: remnant gets uninstall.sh and .default" \
     sh -c 'cmp -s "$1" "$2/uninstall.sh" && cmp -s "$3" "$2/common/.default"' sh \
     "$W/inst-mod/uninstall.sh" "$W/inst-mod/common/update" "$ROOT/module/common/.default"
 check "customize.sh Magisk: no test syntax error" [ "$(grep -c 'missing' "$W/customize.out")" = 0 ]
+# KernelSU below the minimum: eol_setup points every index*.js of the old TA_utl WebUI at keybox/.extra
+reset_root
+old="$FAKE/data/adb/modules/TA_utl"
+mkdir -p "$old/common/update" "$old/webui/a" "$old/webui/b"
+printf 'versionCode=1\n' > "$old/common/update/module.prop"
+printf 'u="main/.extra"\n' > "$old/webui/a/index-a.js"; printf 'u="main/.extra"\n' > "$old/webui/b/index-b.js"
+customize KSU=true KSU_VER_CODE=1 KSU_KERNEL_VER_CODE=1
+check "customize.sh EOL: both index*.js of the old WebUI point at keybox/.extra, no sed error" \
+    sh -c 'grep -q keybox/.extra "$1/a/index-a.js" && grep -q keybox/.extra "$1/b/index-b.js" && ! grep -rq main/.extra "$1" && ! grep -q "^sed:" "$2"' sh "$old/webui" "$W/customize.out"
+rm -rf "$old/webui"
+customize KSU=true KSU_VER_CODE=1 KSU_KERNEL_VER_CODE=1
+check "customize.sh EOL: an old module without index*.js gets no sed error and still aborts with the EOL message" \
+    sh -c '! grep -q "^sed:" "$1" && grep -q "^abort: - EOL setup" "$1"' sh "$W/customize.out"
 
 # post-fs-data.sh: manager detection, stale symlink cleanup
 reset_root

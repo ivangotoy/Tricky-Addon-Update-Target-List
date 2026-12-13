@@ -12,8 +12,7 @@ eol_setup() {
 
     if [ -d "$old_modpath" ]; then
         # update link
-        js="$(find "$old_modpath" -name "index*.js" -type f)"
-        sed -i 's|main/.extra|keybox/.extra|g' "$js"
+        find "$old_modpath" -name "index*.js" -type f -exec sed -i 's|main/.extra|keybox/.extra|g' {} \;
         # disable update
         sed -i 's|versionCode=.*|versionCode=9999|g' "$old_modpath/common/update/module.prop"
         rm -f "$old_modpath/module.prop"
