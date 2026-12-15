@@ -669,14 +669,17 @@ const CASES = {
       ['bundled', 'com.example.rootapp', 'prompt_deselected_unnecessary_local:3'],
       ['garbled', 'com.example.rootapp', 'prompt_deselected_unnecessary_local:3'],
       ['online', 'com.example.bank?', 'prompt_deselected_unnecessary:3'],
+      // the mirror is tried when the first address gives no list, also when it answers 200 with something else
+      ['mirror', 'com.example.bank?', 'prompt_deselected_unnecessary:3'],
     ]) {
       globalThis.fetch = async (url) => {
         if (url === './more-exclude.json') {
-          if (source === 'bundled' || source === 'garbled') return list('com.example.rootapp')
+          if (source === 'bundled' || source === 'garbled' || source === 'mirror') return list('com.example.rootapp')
           throw new Error('not shipped')
         }
+        if (source === 'mirror' && url.startsWith('https://gh.sevencdn.com/')) return list('com.example.bank')
         // a proxy answering 200 with its own page instead of the list
-        if (source === 'garbled') return { ok: true, status: 200, json: async () => { throw new SyntaxError('not JSON') } }
+        if (source === 'garbled' || source === 'mirror') return { ok: true, status: 200, json: async () => { throw new SyntaxError('not JSON') } }
         if (source !== 'online') throw new Error('offline')
         return list('com.example.bank')
       }

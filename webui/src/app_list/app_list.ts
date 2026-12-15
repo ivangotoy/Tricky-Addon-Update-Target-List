@@ -186,17 +186,6 @@ export class AppList {
   async deselectUnnecessary(): Promise<void> {
     try {
       const link = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/more-exclude.json`
-      let response: Response | null = null
-
-      try {
-        response = await fetch(link, { signal: AbortSignal.timeout(30000) })
-      } catch {}
-
-      if (!response || !response.ok) {
-        try {
-          response = await fetch(`https://gh.sevencdn.com/${link}`, { signal: AbortSignal.timeout(30000) })
-        } catch {}
-      }
 
       // a response that is not the list (a proxy's error page) counts as no response
       const packages = async (r: Response | null): Promise<string[] | null> => {
@@ -209,7 +198,16 @@ export class AppList {
         }
       }
 
-      let excludeList = await packages(response)
+      let excludeList: string[] | null = null
+      try {
+        excludeList = await packages(await fetch(link, { signal: AbortSignal.timeout(30000) }))
+      } catch {}
+      // the mirror when the first address gives no list
+      if (!excludeList) {
+        try {
+          excludeList = await packages(await fetch(`https://gh.sevencdn.com/${link}`, { signal: AbortSignal.timeout(30000) }))
+        } catch {}
+      }
       const online = excludeList !== null
       // offline: the more-exclude.json the release build (.forgejo/module-ci.conf build()) ships next to index.html
       if (!online) {
