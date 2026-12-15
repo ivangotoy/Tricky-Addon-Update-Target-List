@@ -158,7 +158,7 @@ want = {"version": "v1.0-ci7", "versionCode": 123,
         "changelog": "https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/changelog.md",
         "zipSha256": hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest()}
 sys.exit(0 if d == want else "got %r" % d)' "$RT/update.json" "$RT/Mod-v1.0-ci7.zip"
-    # the update dialog (webui/src/update.ts) shows the section whose line is exactly "### <version>"
+    # the update dialog (webui/src/update.ts) shows the sections from the line "### <remote version>" down to "### <installed version>"
     check "release step commits .forgejo/changelog.md: this release's section (non-merge commits since the last update.json commit) above the older ones" \
         sh -c '[ "$(cat "$1")" = "$(printf "### v1.0-ci7\n\n- fix: two\n- feat: one\n\n### v1.0-ci6\n\n- old change")" ]' sh "$RT/notes.md"
     # ci8 is built from s8 while a fix lands on main, so its update.json commit sits above the fix; ci9 must
@@ -671,6 +671,7 @@ if have node; then
     wn customkb-same-name "keybox/custom.ts: with entries that share a name, long-press edits and removes the entry pressed (the first one too)"
     wn download-path "cli.ts downloadFile: curl and busybox wget run as root with no app-writable directory in PATH"
     wn update-check-superseded "update.ts: a stable check overtaken by turning updates off leaves module.prop alone, overlapping checks both report the update"
+    wn update-changelog-since-installed "update.ts: the update dialog lists every changelog section since the installed version, the newest only when the installed one has none"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
     # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)
     if have bash; then wn file-selector-backslash "file_selector.ts: a file name with a backslash is listed and opened as it is under an echo that expands escapes"

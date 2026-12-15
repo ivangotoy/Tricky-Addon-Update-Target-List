@@ -748,6 +748,33 @@ const CASES = {
     await settle()
     expect('module.prop after a check started after the cancel', shown(), true)
   },
+  // the update dialog lists every release since the installed one: the changelog sections from the remote version down
+  // to the installed version's own header (excluded); an installed version without a section gets the newest only.
+  // Forms as released: module-ci.sh writes the same "<version>-ci<run>" into the zip's module.prop (customize.sh copies
+  // it to common/update), update.json version and the "### <version>" changelog header
+  async 'update-changelog-since-installed'() {
+    const base = '/data/adb/modules/TA_utl'
+    const changelogUrl = 'https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/changelog.md'
+    const notes = [
+      '### v5.0-beta.4-ci16', '', '- fix: three', '',
+      '### v5.0-beta.4-ci15', '', '- feat: two', '',
+      '### v5.0-beta.4-ci14', '', '- feat: one', '',
+    ].join('\n')
+    globalThis.fetch = async (url) => (url === changelogUrl
+      ? { ok: true, status: 200, text: async () => notes }
+      : { ok: true, status: 200, json: async () => ({ version: 'v5.0-beta.4-ci16', versionCode: 890, changelog: changelogUrl }) })
+    const { Cli } = await load('cli.ts')
+    const { UpdateManager } = await load('update.ts')
+    const um = new UpdateManager(new Cli(), {})
+    for (const [installed, want] of [
+      ['v5.0-beta.4-ci14', '### v5.0-beta.4-ci16\n\n- fix: three\n\n### v5.0-beta.4-ci15\n\n- feat: two'],
+      ['v5.0-beta.4-ci15', '### v5.0-beta.4-ci16\n\n- fix: three'],
+      ['v5.0-beta.4', '### v5.0-beta.4-ci16\n\n- fix: three'],
+    ]) {
+      put(`${base}/common/update/module.prop`, `id=TA_utl\nversion=${installed}\nversionCode=880\n`)
+      expect(`changelog with ${installed} installed`, await um.getChangelog('stable'), want)
+    }
+  },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {
     let html = ''

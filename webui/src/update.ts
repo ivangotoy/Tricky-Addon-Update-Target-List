@@ -41,6 +41,16 @@ export class UpdateManager {
     }
   }
 
+  // version= of the installed module (common/update/module.prop keeps it while module.prop is hidden)
+  async #getLocalVersion(): Promise<string> {
+    try {
+      const basePath = await this.#cli.getBasePath()
+      return (await this.#cli.grepProp('version', basePath + UPDATE_PROP)) ?? ''
+    } catch {
+      return ''
+    }
+  }
+
   async showModule(show: boolean): Promise<void> {
     if (await this.#config.isModuleVisible) return
     try {
@@ -111,24 +121,19 @@ export class UpdateManager {
       if (!changelogResp.ok) return 'Failed to fetch changelog'
       const fullChangelog = await changelogResp.text()
 
-      const header = `### ${data.version}`
       const lines = fullChangelog.split('\n')
-      let found = false
-      const result: string[] = []
+      const start = lines.indexOf(`### ${data.version}`)
+      if (start === -1) return fullChangelog
 
-      for (const line of lines) {
-        if (line === header) {
-          found = true
-          result.push(line)
-          continue
-        }
-        if (found) {
-          if (line.startsWith('### ')) break
-          result.push(line)
-        }
+      // every section from the remote version down to the installed version's own (not shown); when the installed
+      // version has no section (an older or upstream build), only the remote version's section
+      const installed = await this.#getLocalVersion()
+      let end = installed ? lines.indexOf(`### ${installed}`, start + 1) : -1
+      if (end === -1) {
+        end = lines.findIndex((line, i) => i > start && line.startsWith('### '))
+        if (end === -1) end = lines.length
       }
-
-      return found ? result.join('\n').trim() : fullChangelog
+      return lines.slice(start, end).join('\n').trim()
     } catch {
       return 'Failed to fetch changelog'
     }
