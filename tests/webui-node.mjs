@@ -767,7 +767,10 @@ const CASES = {
   // the update dialog lists every release since the installed one: the changelog sections from the remote version down
   // to the installed version's own header (excluded); an installed version without a section gets the newest only.
   // Forms as released: module-ci.sh writes the same "<version>-ci<run>" into the zip's module.prop (customize.sh copies
-  // it to common/update), update.json version and the "### <version>" changelog header
+  // it to common/update), update.json version and the "### <version>" changelog header.
+  // The range starts at the remote version's header also when a newer section sits above it (the changelog is read from
+  // main, update.json may be an older copy), an installed header above the remote one is not an end, and a changelog
+  // without the remote version's header is shown whole
   async 'update-changelog-since-installed'() {
     const base = '/data/adb/modules/TA_utl'
     const changelogUrl = 'https://forge.example.invalid/owner/repo/raw/branch/main/.forgejo/changelog.md'
@@ -776,19 +779,28 @@ const CASES = {
       '### v5.0-beta.4-ci15', '', '- feat: two', '',
       '### v5.0-beta.4-ci14', '', '- feat: one', '',
     ].join('\n')
+    const newer = `### v5.0-beta.4-ci17\n\n- feat: four\n\n${notes}`
+    const older = notes.slice(notes.indexOf('### v5.0-beta.4-ci15'))
+    let served = notes
     globalThis.fetch = async (url) => (url === changelogUrl
-      ? { ok: true, status: 200, text: async () => notes }
+      ? { ok: true, status: 200, text: async () => served }
       : { ok: true, status: 200, json: async () => ({ version: 'v5.0-beta.4-ci16', versionCode: 890, changelog: changelogUrl }) })
     const { Cli } = await load('cli.ts')
     const { UpdateManager } = await load('update.ts')
     const um = new UpdateManager(new Cli(), {})
-    for (const [installed, want] of [
-      ['v5.0-beta.4-ci14', '### v5.0-beta.4-ci16\n\n- fix: three\n\n### v5.0-beta.4-ci15\n\n- feat: two'],
-      ['v5.0-beta.4-ci15', '### v5.0-beta.4-ci16\n\n- fix: three'],
-      ['v5.0-beta.4', '### v5.0-beta.4-ci16\n\n- fix: three'],
+    for (const [changelog, installed, want] of [
+      [notes, 'v5.0-beta.4-ci14', '### v5.0-beta.4-ci16\n\n- fix: three\n\n### v5.0-beta.4-ci15\n\n- feat: two'],
+      [notes, 'v5.0-beta.4-ci15', '### v5.0-beta.4-ci16\n\n- fix: three'],
+      [notes, 'v5.0-beta.4', '### v5.0-beta.4-ci16\n\n- fix: three'],
+      [newer, 'v5.0-beta.4-ci14', '### v5.0-beta.4-ci16\n\n- fix: three\n\n### v5.0-beta.4-ci15\n\n- feat: two'],
+      [newer, 'v5.0-beta.4', '### v5.0-beta.4-ci16\n\n- fix: three'],
+      [newer, 'v5.0-beta.4-ci17', '### v5.0-beta.4-ci16\n\n- fix: three'],
+      [older, 'v5.0-beta.4-ci14', older],
     ]) {
+      served = changelog
       put(`${base}/common/update/module.prop`, `id=TA_utl\nversion=${installed}\nversionCode=880\n`)
-      expect(`changelog with ${installed} installed`, await um.getChangelog('stable'), want)
+      const label = changelog === notes ? '' : changelog === newer ? ', ci17 section above' : ', no ci16 section'
+      expect(`changelog with ${installed} installed${label}`, await um.getChangelog('stable'), want)
     }
   },
   // i18n.t fills the placeholders translators use: %s/%d in order, %1$d indexed (1-based), %% a literal percent sign;
