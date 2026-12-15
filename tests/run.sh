@@ -700,6 +700,7 @@ if have node; then
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"
+    wn i18n-format "i18n.ts t(): %s/%d in order, %1\$d indexed, %% literal, a missing argument keeps its placeholder"
 else
     sk "backend replay and WebUI node replays (no node)"
 fi

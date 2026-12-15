@@ -788,6 +788,40 @@ const CASES = {
       expect(`changelog with ${installed} installed`, await um.getChangelog('stable'), want)
     }
   },
+  // i18n.t fills the placeholders translators use: %s/%d in order, %1$d indexed (1-based), %% a literal percent sign;
+  // a missing argument leaves its placeholder, an unknown key is shown as the key
+  async 'i18n-format'() {
+    const xml = [
+      '<resources>',
+      '<string name="ordered">%s has %d apps</string>',
+      '<string name="indexed">%2$s before %1$s</string>',
+      '<string name="percent">100%% of %d</string>',
+      '<string name="short">%s and %s</string>',
+      '</resources>',
+    ].join('\n')
+    const real = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
+    globalThis.fetch = async (url) => (url === './locales/strings/en.xml'
+      ? { ok: true, status: 200, text: async () => xml + real }
+      : { ok: true, status: 200, json: async () => ({ en: 'English' }) })
+    // stand-in for the WebView's XML parser: <string name="..">..</string> elements
+    globalThis.DOMParser = class {
+      parseFromString(s) {
+        const nodes = [...s.matchAll(/<string name="([^"]+)">([^<]*)<\/string>/g)].map(([, name, text]) => ({ getAttribute: () => name, textContent: text }))
+        return { getElementsByTagName: () => nodes }
+      }
+    }
+    globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
+    globalThis.document = { documentElement: { setAttribute() {} } }
+    Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-US' }, configurable: true })
+    const { i18n } = await load('i18n.ts')
+    await i18n.init()
+    expect('ordered', i18n.t('ordered', 'Store', 3), 'Store has 3 apps')
+    expect('indexed', i18n.t('indexed', 'first', 'second'), 'second before first')
+    expect('percent', i18n.t('percent', 7), '100% of 7')
+    expect('missing argument', i18n.t('short', 'one'), 'one and %s')
+    expect('unknown key', i18n.t('no_such_key', 1), 'no_such_key')
+    expect('en.xml indexed string', i18n.t('customkb_import_skipped', 2, 1).startsWith('Imported 2, skipped 1 '), true)
+  },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {
     let html = ''
