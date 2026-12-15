@@ -79,8 +79,8 @@ const expect = (what, got, want) => {
 class FakeClassList {
   #set = new Set()
   constructor(...names) { names.forEach(n => this.#set.add(n)) }
-  add(n) { this.#set.add(n) }
-  remove(n) { this.#set.delete(n) }
+  add(...n) { n.forEach(x => this.#set.add(x)) }
+  remove(...n) { n.forEach(x => this.#set.delete(x)) }
   contains(n) { return this.#set.has(n) }
   toggle(n, on) { (on ?? !this.#set.has(n)) ? this.#set.add(n) : this.#set.delete(n) }
 }
@@ -891,10 +891,18 @@ const CASES = {
     a.selectAll()
     expect('target after Select all', c.get('target'), ['com.example.two!', 'com.example.gone', 'com.example.one', 'com.example.three'])
     expect('cards ticked', cards.map(x => [x.checkbox.checked, x.classList.contains('selected')]), [[true, true], [true, true], [true, true]])
+    // the mode colour (! generate, ? leaf hack) sits on the checkbox: Deselect all takes it off, so a later Select all,
+    // which targets the app without a suffix, does not show the old mode
     cards[1].checkbox.classList.add('checkbox-checked-generated')
+    cards[2].checkbox.classList.add('checkbox-checked-hack')
     a.deselectAll()
     expect('target after Deselect all', c.get('target'), [])
     expect('cards unticked', cards.map(x => [x.checkbox.checked, x.classList.contains('selected')]), [[false, false], [false, false], [false, false]])
+    const modes = () => cards.map(x => ['checkbox-checked-generated', 'checkbox-checked-hack'].filter(m => x.checkbox.classList.contains(m)))
+    expect('mode colours after Deselect all', modes(), [[], [], []])
+    a.selectAll()
+    expect('target after Deselect all and Select all', c.get('target'), ['com.example.one', 'com.example.two', 'com.example.three'])
+    expect('mode colours after Deselect all and Select all', modes(), [[], [], []])
   },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {

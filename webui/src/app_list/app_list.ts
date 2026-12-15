@@ -167,7 +167,9 @@ export class AppList {
     this.#container.querySelectorAll<HTMLElement>('.card').forEach(card => {
       const checkbox = card.querySelector('md-checkbox')!
       checkbox.checked = false
-      card.classList.remove('selected', 'checkbox-checked-generated', 'checkbox-checked-hack')
+      // the mode colour is on the checkbox (#createCard, #syncCheckboxes)
+      checkbox.classList.remove('checkbox-checked-generated', 'checkbox-checked-hack')
+      card.classList.remove('selected')
     })
   }
 
