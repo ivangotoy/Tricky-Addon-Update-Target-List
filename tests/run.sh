@@ -679,6 +679,7 @@ if have node; then
     wn customkb-same-name "keybox/custom.ts: with entries that share a name, long-press edits and removes the entry pressed (the first one too)"
     wn download-path "cli.ts downloadFile: curl and busybox wget run as root with no app-writable directory in PATH"
     wn update-check-superseded "update.ts: a stable check overtaken by turning updates off leaves module.prop alone, overlapping checks both report the update"
+    wn main-update-channel "main.ts: update channel set to disable hides the update card and module.prop at once, also when a check answers later"
     wn update-changelog-since-installed "update.ts: the update dialog lists every changelog section since the installed version, the newest only when the installed one has none"
     wn file-selector-cd "file_selector.ts: a directory it cannot enter is listed empty, not with the shell's working directory or the previous listing"
     # the case runs the listing under bash -O xpg_echo (echo expanding backslash escapes, as the device sh does)

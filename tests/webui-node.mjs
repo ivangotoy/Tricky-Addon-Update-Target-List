@@ -30,6 +30,11 @@ export const pm = globalThis.__taPm ?? {}
   marked: `
 export const marked = { use() {}, parse: (text) => text }
 `,
+  // dialog/system_app.ts imports a component class as a value (main.ts loads it)
+  '@material/web/all': `
+export class MdFilledButton {}
+export default {}
+`,
   // the cases check OhMyKeymint field rules only, not its TOML round trip
   'smol-toml': `
 export function parse() { throw new Error('smol-toml is not stubbed') }
@@ -766,6 +771,77 @@ const CASES = {
     expect('older of two overlapping checks, answered last', (await older).available, true)
     await settle()
     expect('module.prop after a check started after the cancel', shown(), true)
+  },
+  // main.ts: the update channel set to disable hides the update card and the module at once, and an update.json answer
+  // still on its way leaves both hidden; stable again shows them
+  async 'main-update-channel'() {
+    const base = '/data/adb/modules/TA_utl'
+    put(`${base}/common/update/module.prop`, 'versionCode=1\nversion=v1\n')
+    put(`${base}/common/manager.sh`, 'MANAGER=KSU\n')
+    put('/data/adb/tricky_store/target.txt', '')
+    // every element the page asks for is a stand-in that accepts any use; listeners and classList are real
+    const els = new Map()
+    const fake = (own = {}) => {
+      const listeners = {}
+      Object.assign(own, {
+        classList: own.classList ?? new FakeClassList(),
+        style: {}, dataset: {},
+        addEventListener: (type, f) => (listeners[type] ??= []).push(f),
+        removeEventListener() {},
+        dispatchEvent: (e) => { (listeners[e.type] ?? []).forEach(f => f(e)); return true },
+        querySelectorAll: () => [],
+        querySelector: (s) => el(s),
+      }, { ...own })
+      return new Proxy(function () {}, {
+        get(t, k) {
+          if (k in own) return own[k]
+          if (k === 'then' || typeof k === 'symbol') return k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? function* () {} : undefined
+          if (k === 'length') return 0
+          return (own[k] = fake())
+        },
+        set(t, k, v) { own[k] = v; return true },
+        apply: () => fake(),
+        construct: () => fake(),
+      })
+    }
+    const el = (key) => els.get(key) ?? els.set(key, fake()).get(key)
+    globalThis.document = fake({ getElementById: (id) => el(`#${id}`), createElement: () => fake(), createDocumentFragment: () => fake() })
+    globalThis.window = fake({ scrollTo() {} })
+    const stored = new Map()
+    globalThis.localStorage = { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: k => stored.delete(k) }
+    globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+    globalThis.DOMParser = class { parseFromString() { return fake() } }
+    globalThis.__taPm = { listPackages: async () => [], getPackagesInfo: async () => [] }
+    const pending = []
+    globalThis.fetch = (url) => String(url).endsWith('/main/update.json')
+      ? new Promise(resolve => pending.push(() => resolve({ ok: true, status: 200, json: async () => ({ versionCode: 999, version: 'v9' }) })))
+      : Promise.resolve({ ok: false, status: 404, json: async () => ({}), text: async () => '' })
+    const answer = () => pending.splice(0).forEach(f => f())
+    const settle = () => new Promise(r => setTimeout(r, 300))
+    const state = () => [!el('.update').classList.contains('hide'), existsSync(dev(`${base}/module.prop`))]
+    const pick = (channel) => {
+      stored.set('TrickyAddonUpdateChannel', channel)
+      document.dispatchEvent(new Event('update-channel-changed'))
+    }
+    el('.update').classList.add('hide')
+    await load('main.ts')
+    await settle()
+    answer()
+    await settle()
+    expect('[card shown, module.prop] after the start check', state(), [true, true])
+    pick('stable')
+    await settle()
+    pick('disable')
+    await settle()
+    expect('[card shown, module.prop] after disable', state(), [false, false])
+    answer()
+    await settle()
+    expect('[card shown, module.prop] after the waiting check answered', state(), [false, false])
+    pick('stable')
+    await settle()
+    answer()
+    await settle()
+    expect('[card shown, module.prop] after stable again', state(), [true, true])
   },
   // the update dialog lists every release since the installed one: the changelog sections from the remote version down
   // to the installed version's own header (excluded); an installed version without a section gets the newest only.
