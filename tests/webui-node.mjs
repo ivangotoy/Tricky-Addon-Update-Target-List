@@ -856,6 +856,31 @@ const CASES = {
     expect('consume of a closed entry', h.consume('c'), false)
     expect('entries at the end', h.size, 0)
   },
+  // Select all targets every listed card once (an entry with a mode suffix keeps it) and ticks it; Deselect all
+  // empties the target list and unticks every card
+  async 'select-all'() {
+    globalThis.localStorage = { getItem: () => null, setItem() {} }
+    globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+    globalThis.document = { createDocumentFragment: () => ({ appendChild() {} }) }
+    const card = (pkg) => {
+      const checkbox = { checked: false, classList: new FakeClassList() }
+      return { dataset: { package: pkg }, classList: new FakeClassList(), addEventListener() {}, checkbox, querySelector: (s) => (s === 'md-checkbox' ? checkbox : null) }
+    }
+    const cards = ['com.example.one', 'com.example.two', 'com.example.three'].map(card)
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    const c = new ConfigLegacy()
+    c.set({ target: ['com.example.two!', 'com.example.gone'] })
+    const a = new AppList(c, {}, { show() {} })
+    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, querySelectorAll: (s) => (s === '.card' ? cards : []) })
+    a.selectAll()
+    expect('target after Select all', c.get('target'), ['com.example.two!', 'com.example.gone', 'com.example.one', 'com.example.three'])
+    expect('cards ticked', cards.map(x => [x.checkbox.checked, x.classList.contains('selected')]), [[true, true], [true, true], [true, true]])
+    cards[1].checkbox.classList.add('checkbox-checked-generated')
+    a.deselectAll()
+    expect('target after Deselect all', c.get('target'), [])
+    expect('cards unticked', cards.map(x => [x.checkbox.checked, x.classList.contains('selected')]), [[false, false], [false, false], [false, false]])
+  },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {
     let html = ''

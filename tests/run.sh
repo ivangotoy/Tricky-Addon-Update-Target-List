@@ -702,6 +702,7 @@ if have node; then
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"
     wn history-consume-race "history.ts: the popstate of consume() leaves a dialog opened after it alone; Back closes the top entry once"
     wn i18n-format "i18n.ts t(): %s/%d in order, %1\$d indexed, %% literal, a missing argument keeps its placeholder"
+    wn select-all "app_list.ts: Select all targets every card once (a mode suffix kept), Deselect all empties the list; both update the checkboxes"
 else
     sk "backend replay and WebUI node replays (no node)"
 fi
