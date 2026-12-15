@@ -822,6 +822,40 @@ const CASES = {
     expect('unknown key', i18n.t('no_such_key', 1), 'no_such_key')
     expect('en.xml indexed string', i18n.t('customkb_import_skipped', 2, 1).startsWith('Imported 2, skipped 1 '), true)
   },
+  // History: a dialog opened between consume() and the popstate its history.back() queues is not closed by that
+  // popstate; Back afterwards closes it, and Back on a pushed entry runs its onBack once
+  async 'history-consume-race'() {
+    let onPop = null
+    const stack = [null]
+    globalThis.window = {
+      addEventListener: (type, f) => { if (type === 'popstate') onPop = f },
+      removeEventListener() {},
+      // window.history.back() is asynchronous in a browser: the popstate comes in a later task
+      history: {
+        pushState: (state) => { stack.push(state) },
+        back: () => { setTimeout(() => { stack.pop(); onPop({ state: stack.at(-1) ?? null }) }, 0) },
+      },
+    }
+    const settle = () => new Promise(r => setTimeout(r, 20))
+    const { History } = await load('history.ts')
+    const h = new History()
+    const closed = []
+    h.push('a', () => closed.push('a'))
+    expect('consume a', h.consume('a'), true)
+    h.push('b', () => closed.push('b'))
+    await settle()
+    expect('closed by the consume cleanup', closed, [])
+    expect('entries after the cleanup', h.size, 1)
+    h.back()
+    await settle()
+    expect('closed by Back', closed, ['b'])
+    h.push('c', () => closed.push('c'))
+    h.back()
+    await settle()
+    expect('closed by Back on c', closed, ['b', 'c'])
+    expect('consume of a closed entry', h.consume('c'), false)
+    expect('entries at the end', h.size, 0)
+  },
   // there is no locale hot-update: About offers no button for it
   async 'about-no-locales-button'() {
     let html = ''
