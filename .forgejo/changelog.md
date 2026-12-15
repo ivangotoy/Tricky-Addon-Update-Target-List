@@ -1,3 +1,11 @@
+### v5.0-beta.4-ci18
+
+- tests: turning updates off hides the update card and the module at once, also when a check answers later
+- Deselect Unnecessary: try the mirror when GitHub answers with something that is not the list
+- Search: a typed filter stays applied after Save, Refresh or adding system apps
+- Deselect all: clear the mode colour of every app
+- tests: update dialog notes start at the update's own section and show a changelog without it whole
+
 ### v5.0-beta.4-ci17
 
 - Deselect Unnecessary: a reply that is not the list counts as offline
