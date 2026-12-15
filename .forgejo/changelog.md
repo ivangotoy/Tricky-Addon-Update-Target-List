@@ -1,3 +1,12 @@
+### v5.0-beta.4-ci17
+
+- Deselect Unnecessary: a reply that is not the list counts as offline
+- tests: Select all and Deselect all update the target list and the checkboxes
+- tests: History keeps a dialog opened between consume() and its popstate
+- tests: i18n.t placeholder formatting (%s, %d, %1$d, %%)
+- Deselect Unnecessary: use the shipped exclude list when offline
+- update dialog: list every release since the installed version
+
 ### v5.0-beta.4-ci16
 
 - webui: keep the update card right when updates are turned off and on during a check
