@@ -10,7 +10,7 @@
     <string name="help_select_denylist">Select From DenyList</string>
     <string name="help_select_denylist_description">Available in Magisk only, select apps that are in the DenyList. Recommended.</string>
     <string name="help_deselect_unnecessary">Deselect Unnecessary</string>
-    <string name="help_deselect_unnecessary_description">**Unnecessary category** - Xposed module, root manager, root-related apps, and general apps that never check bootloader status. This option requires Internet connection.</string>
+    <string name="help_deselect_unnecessary_description">**Unnecessary category** - Xposed module, root manager, root-related apps, and general apps that never check bootloader status. Without Internet connection, the list shipped with this version is used.</string>
     <string name="help_add_system_app">Add System App</string>
     <string name="help_add_system_app_description">Add specific system app to app list.</string>
     <string name="help_set_keybox">Set Keybox</string>
@@ -89,7 +89,7 @@
     <string name="prompt_no_update">There are currently no updates available</string>
     <string name="prompt_downloading">Downloading new update...</string>
     <string name="prompt_deselected_unnecessary">Deselected %d apps</string>
-    <string name="prompt_deselected_unnecessary_local">Deselected %d apps (online list unavailable, local Xposed list used)</string>
+    <string name="prompt_deselected_unnecessary_local">Deselected %d apps (online list unavailable, list shipped with this version used)</string>
     <string name="prompt_download_fail">Fail to download update</string>
     <string name="prompt_update_integrity_fail">Update refused: the downloaded file does not match the published checksum</string>
     <string name="prompt_guide_load_fail">Failed to load the translation guide</string>

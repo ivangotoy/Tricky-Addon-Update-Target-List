@@ -196,15 +196,24 @@ export class AppList {
         } catch {}
       }
 
-      let excludeList: string[] = []
       const online = !!response && response.ok
-      if (response && response.ok) {
+      // offline: the more-exclude.json the release build (.forgejo/module-ci.conf build()) ships next to index.html
+      if (!online) {
+        response = null
+        try {
+          response = await fetch('./more-exclude.json')
+        } catch {}
+      }
+
+      let excludeList: string[] = []
+      try {
+        if (!response || !response.ok) throw new Error(`no list (${response?.status ?? 'offline'})`)
         const data: { data: Array<{ apps: Array<{ 'package-name': string }> }> } = await response.json()
         excludeList = data.data
           .flatMap(category => category.apps)
           .map(app => app['package-name'])
-      } else {
-        console.warn('Failed to fetch online unnecessary apps list, using local xposed list only')
+      } catch {
+        console.warn('Failed to read the unnecessary apps list (online and bundled), using local xposed list only')
       }
 
       const xposedList = await this.#cli.getXposedList()

@@ -90,6 +90,14 @@ check "module-ci.conf build() runs tests/run.sh before the build" awk '
     b && /^}/ { b = 0 }
     END { exit !(t && p && t < p) }' "$ROOT/.forgejo/module-ci.conf"
 check "module-ci.conf patches exactly 6 strings" [ "$(grep -c '^    ("' "$ROOT/.forgejo/module-ci.conf")" = 6 ]
+# the offline Deselect Unnecessary list (app_list.ts reads ./more-exclude.json) is the repo's more-exclude.json,
+# put into webui/public before the WebUI build
+check "module-ci.conf build() copies more-exclude.json into webui/public before the build" awk '
+    /^build\(\) \{/ { b = 1; next }
+    b && $0 == "    cp more-exclude.json webui/public/more-exclude.json" { c = NR }
+    b && /pnpm build/ { p = NR }
+    b && /^}/ { b = 0 }
+    END { exit !(c && p && c < p) }' "$ROOT/.forgejo/module-ci.conf"
 # the release build runs tsc on the patched update.ts (noUnusedLocals): every top-level const and imported name
 # must still be read there
 if have python3; then
@@ -525,9 +533,9 @@ check "window.open only behind import.meta.env.DEV (cli.ts linkRedirect, bootstr
     [ "$(grep -rn "window\.open(" "$1" | grep -cv "errno !== 0 && import\.meta\.env\.DEV) window\.open(")" = 0 ] &&
     [ "$(grep -c "errno !== 0 && import\.meta\.env\.DEV) window\.open(" "$1/cli.ts" "$1/bootstrap.ts" | grep -c ":1\$")" = 2 ]' sh "$SRC"
 # remote fetches (update.json, changelog, exclude list, custom keybox providers) end after 30 s instead of
-# leaving a spinner or a dialog waiting forever; bundled ./locales reads are not network
+# leaving a spinner or a dialog waiting forever; bundled ./locales and ./more-exclude.json reads are not network
 check "every live remote fetch() has AbortSignal.timeout (7 in update.ts, app_list.ts, custom.ts; dialog/i18n.ts reads the bundled guide)" sh -c '
-    cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts | grep -vF -e "fetch('"'"'./locales/")
+    cd "$1" && L=$(grep -n "await fetch(" update.ts app_list/app_list.ts dialog/i18n.ts keybox/custom.ts | grep -vF -e "fetch('"'"'./locales/" -e "fetch('"'"'./more-exclude.json'"'"')")
     [ "$(printf "%s\n" "$L" | grep -c "AbortSignal\.timeout(30000) })")" = 7 ] && [ "$(printf "%s\n" "$L" | grep -cv "AbortSignal\.timeout(")" = 0 ]' sh "$SRC"
 # target.txt entries may carry a mode suffix (pkg! / pkg?): select-from-denylist must not add a second plain line
 check "app_list.ts fetchDenyList skips packages already targeted with a suffix" \
@@ -686,7 +694,7 @@ if have node; then
     wn update-integrity "dialog/update.ts: a zip whose sha256 differs from update.json is not installed and the snackbar names the integrity failure"
     wn help-keybox-repo "dialog/help.ts: Help explains the keybox Repo entry (external site, save to Download, then Local)"
     wn local-not-keybox "keybox.ts setLocalKey: a picked file that is not XML or not a keybox says so and leaves keybox.xml; a keybox file is set"
-    wn deselect-feedback "app_list.ts deselectUnnecessary: the snackbar gives the number of apps deselected and says when the online list was unavailable"
+    wn deselect-feedback "app_list.ts deselectUnnecessary: offline it uses the shipped more-exclude.json; the snackbar gives the number of apps deselected and says when the online list was unavailable"
     wn about-no-locales-button "dialog/about.ts: no translation bundle button (there is no locale hot-update)"
     wn ini-roundtrip "config_ini.ts: config.ini read, saved and read again keeps sections, targets with ! and ?, per-app policies; a comment is no target"
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"

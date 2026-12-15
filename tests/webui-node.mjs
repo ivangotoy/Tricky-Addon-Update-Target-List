@@ -654,7 +654,8 @@ const CASES = {
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     expect('en.xml defines prompt_key_not_keybox', xml.includes('<string name="prompt_key_not_keybox">'), true)
   },
-  // Deselect unnecessary reports how many apps it unticked, and whether the online list could be read
+  // Deselect unnecessary reports how many apps it unticked, and whether the online list could be read; offline it
+  // uses the more-exclude.json shipped next to index.html, and the local Xposed list alone only when that is missing too
   async 'deselect-feedback'() {
     const { i18n } = await load('i18n.ts')
     i18n.t = (id, ...args) => [id, ...args].join(':')
@@ -662,19 +663,31 @@ const CASES = {
     const { AppList } = await load('app_list/app_list.ts')
     const shown = []
     const cli = { getXposedList: async () => ['com.example.xposed1', 'com.example.xposed2'] }
-    for (const [online, want] of [[false, 'prompt_deselected_unnecessary_local:3'], [true, 'prompt_deselected_unnecessary:3']]) {
-      globalThis.fetch = async () => {
-        if (!online) throw new Error('offline')
-        return { ok: true, status: 200, json: async () => ({ data: [{ apps: [{ 'package-name': 'com.example.bank' }] }] }) }
+    const list = (pkg) => ({ ok: true, status: 200, json: async () => ({ data: [{ apps: [{ 'package-name': pkg }] }] }) })
+    for (const [source, last, want] of [
+      ['none', 'com.example.xposed1', 'prompt_deselected_unnecessary_local:3'],
+      ['bundled', 'com.example.rootapp', 'prompt_deselected_unnecessary_local:3'],
+      ['online', 'com.example.bank?', 'prompt_deselected_unnecessary:3'],
+    ]) {
+      globalThis.fetch = async (url) => {
+        if (url === './more-exclude.json') {
+          if (source === 'bundled') return list('com.example.rootapp')
+          throw new Error('not shipped')
+        }
+        if (source !== 'online') throw new Error('offline')
+        return list('com.example.bank')
       }
       const c = new ConfigLegacy()
-      c.set({ target: ['com.example.keep', 'com.example.xposed1!', 'com.example.xposed2', online ? 'com.example.bank?' : 'com.example.xposed1'] })
+      c.set({ target: ['com.example.keep', 'com.example.xposed1!', 'com.example.xposed2', last] })
       const logWarn = console.warn
       console.warn = () => {}
       await new AppList(c, cli, { show: (msg, ok) => shown.push([msg, ok]) }).deselectUnnecessary().finally(() => { console.warn = logWarn })
-      expect(`target (online ${online})`, c.get('target'), ['com.example.keep'])
-      expect(`snackbar (online ${online})`, shown.at(-1), [want, undefined])
+      expect(`target (${source} list)`, c.get('target'), ['com.example.keep'])
+      expect(`snackbar (${source} list)`, shown.at(-1), [want, undefined])
     }
+    // the shipped copy is the repo's list (module-ci.conf build() copies it), in the format the code reads
+    const shipped = JSON.parse(readFileSync(join(srcDir, '../../more-exclude.json'), 'utf8'))
+    expect('more-exclude.json packages', shipped.data.flatMap(cat => cat.apps).every(app => typeof app['package-name'] === 'string'), true)
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     for (const k of ['prompt_deselected_unnecessary', 'prompt_deselected_unnecessary_local']) {
       expect(`en.xml defines ${k} with a count`, new RegExp(`<string name="${k}">[^<]*%d`).test(xml), true)
