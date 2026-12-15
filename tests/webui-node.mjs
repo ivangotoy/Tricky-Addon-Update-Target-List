@@ -667,13 +667,16 @@ const CASES = {
     for (const [source, last, want] of [
       ['none', 'com.example.xposed1', 'prompt_deselected_unnecessary_local:3'],
       ['bundled', 'com.example.rootapp', 'prompt_deselected_unnecessary_local:3'],
+      ['garbled', 'com.example.rootapp', 'prompt_deselected_unnecessary_local:3'],
       ['online', 'com.example.bank?', 'prompt_deselected_unnecessary:3'],
     ]) {
       globalThis.fetch = async (url) => {
         if (url === './more-exclude.json') {
-          if (source === 'bundled') return list('com.example.rootapp')
+          if (source === 'bundled' || source === 'garbled') return list('com.example.rootapp')
           throw new Error('not shipped')
         }
+        // a proxy answering 200 with its own page instead of the list
+        if (source === 'garbled') return { ok: true, status: 200, json: async () => { throw new SyntaxError('not JSON') } }
         if (source !== 'online') throw new Error('offline')
         return list('com.example.bank')
       }

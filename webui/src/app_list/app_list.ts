@@ -196,28 +196,31 @@ export class AppList {
         } catch {}
       }
 
-      const online = !!response && response.ok
-      // offline: the more-exclude.json the release build (.forgejo/module-ci.conf build()) ships next to index.html
-      if (!online) {
-        response = null
+      // a response that is not the list (a proxy's error page) counts as no response
+      const packages = async (r: Response | null): Promise<string[] | null> => {
+        if (!r || !r.ok) return null
         try {
-          response = await fetch('./more-exclude.json')
-        } catch {}
+          const data: { data: Array<{ apps: Array<{ 'package-name': string }> }> } = await r.json()
+          return data.data.flatMap(category => category.apps).map(app => app['package-name'])
+        } catch {
+          return null
+        }
       }
 
-      let excludeList: string[] = []
-      try {
-        if (!response || !response.ok) throw new Error(`no list (${response?.status ?? 'offline'})`)
-        const data: { data: Array<{ apps: Array<{ 'package-name': string }> }> } = await response.json()
-        excludeList = data.data
-          .flatMap(category => category.apps)
-          .map(app => app['package-name'])
-      } catch {
-        console.warn('Failed to read the unnecessary apps list (online and bundled), using local xposed list only')
+      let excludeList = await packages(response)
+      const online = excludeList !== null
+      // offline: the more-exclude.json the release build (.forgejo/module-ci.conf build()) ships next to index.html
+      if (!online) {
+        let bundled: Response | null = null
+        try {
+          bundled = await fetch('./more-exclude.json')
+        } catch {}
+        excludeList = await packages(bundled)
+        if (!excludeList) console.warn('Failed to read the unnecessary apps list (online and bundled), using local xposed list only')
       }
 
       const xposedList = await this.#cli.getXposedList()
-      const unnecessaryApps = new Set([...excludeList, ...xposedList])
+      const unnecessaryApps = new Set([...(excludeList ?? []), ...xposedList])
 
       const target = (this.#config.get('target') as string[]) || []
       const filtered = target.filter(t => {
