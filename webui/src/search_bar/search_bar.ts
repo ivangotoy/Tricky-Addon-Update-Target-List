@@ -1,5 +1,6 @@
 import type { MdOutlinedTextField, MdIconButton } from '@material/web/all'
 import { History } from '../history'
+import { APP_LIST_RENDERED_EVENT } from '../constant'
 
 export class SearchBar {
   #searchBar!: MdOutlinedTextField
@@ -37,6 +38,8 @@ export class SearchBar {
     }
 
     this.#searchBar.oninput = () => this.#applyFilter()
+    // Save, Refresh and the system app dialog re-render the list while the search text stays in the bar
+    appListContainer.addEventListener(APP_LIST_RENDERED_EVENT, () => this.#applyFilter())
   }
 
   show(): void {

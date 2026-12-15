@@ -700,6 +700,7 @@ if have node; then
     wn denylist-suffix "app_list.ts: select-from-denylist skips packages targeted with ! or ? (F41)"
     wn keybind-text-field "keybind.ts: Ctrl shortcuts stay text editing in text fields, Escape still handled (F39)"
     wn search-show-once "search_bar.ts: show() while open pushes no second history entry (F46b)"
+    wn search-refresh "search_bar.ts: a filter typed in the search bar still applies after Save, Refresh and the system app dialog re-render the list"
     wn history-consume-race "history.ts: the popstate of consume() leaves a dialog opened after it alone; Back closes the top entry once"
     wn i18n-format "i18n.ts t(): %s/%d in order, %1\$d indexed, %% literal, a missing argument keeps its placeholder"
     wn select-all "app_list.ts: Select all targets every card once (a mode suffix kept), Deselect all empties the list; both update the checkboxes"

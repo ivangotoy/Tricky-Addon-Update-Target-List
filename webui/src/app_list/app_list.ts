@@ -4,7 +4,7 @@ import type { MdDialog } from '@material/web/all'
 import { Cli } from '../cli'
 import { Config } from '../conifg/config'
 import { i18n } from '../i18n'
-import { GITHUB_REPO, LOCAL_STORAGE_PREFIX } from '../constant'
+import { APP_LIST_RENDERED_EVENT, GITHUB_REPO, LOCAL_STORAGE_PREFIX } from '../constant'
 import { applyDialogAnimation } from '../dialog/animation'
 import { PolicyEditor } from './policy'
 import { isDev } from '../utils/dev'
@@ -268,6 +268,7 @@ export class AppList {
     this.#iconObserver?.disconnect()
     this.#iconObserver = this.#setupIconObserver(container)
     this.#setupCardListeners(container)
+    container.dispatchEvent(new Event(APP_LIST_RENDERED_EVENT))
   }
 
   appendTo(container: HTMLElement): void {

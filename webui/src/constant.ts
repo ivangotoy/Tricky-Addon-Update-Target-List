@@ -6,3 +6,5 @@ export const TEES_MOD_ID = 'teesim'
 export const GITHUB_REPO = 'KOWX712/Tricky-Addon-Update-Target-List'
 export const TELEGRAM_CHANNEL = 'https://t.me/kowchannel'
 export const KEYBOX_REPO_URL = 'https://keybox.kowx712.cc'
+// fired on the app list container after each re-render, so an active search filter is applied to the new cards
+export const APP_LIST_RENDERED_EVENT = 'app-list-rendered'

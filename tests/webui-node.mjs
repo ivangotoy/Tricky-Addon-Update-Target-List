@@ -558,7 +558,7 @@ const CASES = {
     c.set({ target: [] })
     const a = new AppList(c, {}, { show() {} })
     await a.fetch()
-    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, querySelectorAll: () => [] })
+    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, dispatchEvent() {}, querySelectorAll: () => [] })
     const card = made.find(h => h.includes('card-box'))
     if (!card) fail('no card rendered: ' + JSON.stringify(made))
     expect('label markup in the card', /<img src=x|<b>x<\/b>/.test(card), false)
@@ -731,7 +731,7 @@ const CASES = {
     const a = new AppList(c, {}, { show() {} })
     await a.fetch()
     a.appendTo({ insertAdjacentHTML: () => ids.set('inserted', {}) })
-    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, querySelectorAll: (s) => (s === '.card' ? [card] : []) })
+    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, dispatchEvent() {}, querySelectorAll: (s) => (s === '.card' ? [card] : []) })
     if (!listener) fail('no contextmenu listener on the card')
     listener({ preventDefault() {} })
     expect('policy dialog header nodes', header, [label, { tag: 'br' }, pkg])
@@ -887,7 +887,7 @@ const CASES = {
     const c = new ConfigLegacy()
     c.set({ target: ['com.example.two!', 'com.example.gone'] })
     const a = new AppList(c, {}, { show() {} })
-    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, querySelectorAll: (s) => (s === '.card' ? cards : []) })
+    a.renderAppList({ set innerHTML(v) {}, appendChild() {}, dispatchEvent() {}, querySelectorAll: (s) => (s === '.card' ? cards : []) })
     a.selectAll()
     expect('target after Select all', c.get('target'), ['com.example.two!', 'com.example.gone', 'com.example.one', 'com.example.three'])
     expect('cards ticked', cards.map(x => [x.checkbox.checked, x.classList.contains('selected')]), [[true, true], [true, true], [true, true]])
@@ -1019,10 +1019,74 @@ const CASES = {
     const pushed = []
     const bar = new SearchBar({ push: k => pushed.push(k), consume() {} })
     const field = { value: '', classList: new FakeClassList('hide'), focus() {}, querySelector: () => ({}) }
-    bar.init(field, [], { querySelectorAll: () => [] })
+    bar.init(field, [], { querySelectorAll: () => [], addEventListener() {} })
     bar.show()
     bar.show()
     expect('history pushes', pushed, ['search'])
+  },
+
+  // Save, Refresh and the system app dialog re-render the app list while the search text stays in the bar:
+  // the new cards are filtered by it too
+  async 'search-refresh'() {
+    put('/data/adb/tricky_store/target.txt', 'com.example.one\n')
+    const names = { 'com.example.one': 'Alpha', 'com.example.two': 'Beta', 'com.example.three': 'Gamma' }
+    globalThis.__taPm = {
+      listPackages: async () => Object.keys(names),
+      getPackagesInfo: async (pkgs) => pkgs.map(p => ({ packageName: p, appLabel: names[p], isSystem: false, userId: 0 })),
+    }
+    const stored = new Map()
+    globalThis.localStorage = { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) }
+    globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+    globalThis.window = { scrollTo() {} }
+    const cardBox = (html) => {
+      const pkg = html.match(/data-package="([^"]*)"/)[1]
+      const name = html.match(/class="app-name">([^<]*)</)[1]
+      const checkbox = { checked: false, classList: new FakeClassList() }
+      const card = { dataset: { package: pkg }, classList: new FakeClassList(), textContent: `${name} ${pkg}`, addEventListener() {}, querySelector: s => (s === 'md-checkbox' ? checkbox : null) }
+      return { style: { display: '' }, card, querySelector: s => (s === '.card' ? card : s === 'md-checkbox' ? checkbox : null) }
+    }
+    globalThis.document = {
+      createElement: () => ({ set innerHTML(v) { this.firstElementChild = cardBox(v) } }),
+      createDocumentFragment: () => ({ items: [], appendChild(x) { this.items.push(x) } }),
+      getElementById: () => null,
+    }
+    class Container extends EventTarget {
+      boxes = []
+      set innerHTML(v) { this.boxes = [] }
+      appendChild(fragment) { this.boxes.push(...fragment.items) }
+      querySelectorAll(s) { return s === '.card-box' ? this.boxes : s === '.card' ? this.boxes.map(b => b.card) : [] }
+    }
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const { AppList } = await load('app_list/app_list.ts')
+    const { SearchBar } = await load('search_bar/search_bar.ts')
+    const c = new ConfigLegacy()
+    await c.read()
+    const a = new AppList(c, {}, { show() {} })
+    await a.fetch()
+    const list = new Container()
+    a.renderAppList(list)
+    const pushed = []
+    const consumed = []
+    const bar = new SearchBar({ push: k => pushed.push(k), consume: k => consumed.push(k) })
+    const field = { value: '', classList: new FakeClassList('hide'), focus() {}, querySelector: () => ({}) }
+    bar.init(field, [], list)
+    bar.show()
+    const shown = () => list.boxes.filter(b => b.style.display !== 'none').map(b => b.card.dataset.package)
+    field.value = 'beta'
+    field.oninput()
+    expect('typed', shown(), ['com.example.two'])
+    await a.refresh()
+    expect('after Refresh and Save', shown(), ['com.example.two'])
+    await a.refresh(false)
+    expect('after a re-render without reading', shown(), ['com.example.two'])
+    await a.saveSystemAppSelection([])
+    expect('after the system app dialog', shown(), ['com.example.two'])
+    expect('history after the re-renders', [pushed, consumed], [['search', 'search-filter'], []])
+    field.value = ''
+    field.oninput()
+    await a.refresh()
+    expect('cleared and refreshed', shown(), ['com.example.one', 'com.example.two', 'com.example.three'])
+    expect('history at the end', [pushed, consumed], [['search', 'search-filter'], ['search-filter']])
   },
 
   // the keybox repo is a third-party site; inside the manager WebView every frame (iframes too) gets
