@@ -10,7 +10,7 @@
   "devDependencies": {
     "sass": "^1.107.0",
     "typescript": "~7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.7"
   },
   "dependencies": {
     "@material/web": "^2.5.0",
