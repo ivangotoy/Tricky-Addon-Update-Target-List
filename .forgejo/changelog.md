@@ -1,3 +1,10 @@
+### v5.0-beta.4-ci19
+
+- webui: vite 8.3.7 (CVE-2026-140097, GHSA-p4f5-76q4-ffq7)
+- module-ci.sh: the changelog section of the release goes into its body
+- module-ci.sh: prop_get reads to the end so sed cannot die of SIGPIPE
+- module-ci.sh: read the build description without a pipe reader that quits early
+
 ### v5.0-beta.4-ci18
 
 - tests: turning updates off hides the update card and the module at once, also when a check answers later
