@@ -118,7 +118,11 @@ export class Cli {
         })
         curl.on('error', () => tryWget())
       }
+      // some managers report a failed command as 'error' and then 'exit': one wget, two would write the same file
+      let wgetStarted = false
       const tryWget = () => {
+        if (wgetStarted) return
+        wgetStarted = true
         const wget = spawn('busybox', ['wget', '-T', '10', '--no-check-certificate', '-qO', destPath, url],
           { env: { PATH: `$PATH:${managerPath}` }})
         wget.on('exit', (code) => {

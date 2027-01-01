@@ -637,9 +637,10 @@ const CASES = {
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ zipUrl: 'https://forge.example.invalid/m.zip', zipSha256: '0'.repeat(64) }) })
     globalThis.localStorage = { getItem: () => null, setItem() {} }
     let installed = 0
+    const zips = []
     const cli = {
       getBasePath: async () => base,
-      downloadFile: async (url, dest) => put(dest, 'zip bytes that do not match\n'),
+      downloadFile: async (url, dest) => { zips.push(dest); put(dest, 'zip bytes that do not match\n') },
       installModule: async () => { installed++; return true },
       reboot: async () => {},
       linkRedirect() {},
@@ -655,9 +656,44 @@ const CASES = {
     await el('#install-update').onclick()
     expect('installModule calls', installed, 0)
     expect('last snackbar', shown.at(-1), ['prompt_update_integrity_fail', false])
-    expect('mismatching zip left behind', existsSync(dev(`${base}/common/tmp/module.zip`)), false)
+    expect('downloads', zips.length, 1)
+    expect('mismatching zip left behind', existsSync(dev(zips[0])), false)
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     expect('en.xml defines prompt_update_integrity_fail', xml.includes('<string name="prompt_update_integrity_fail">'), true)
+  },
+  // the file whose sha256 was checked is the one installed: no other download writes to it. The dialog can be closed
+  // during a download and Install tapped again, and a download started by a closed page goes on
+  async 'update-own-file'() {
+    const base = '/data/adb/modules/TA_utl'
+    const good = 'zip bytes of the release\n'
+    const sum = spawnSync('sha256sum', { input: good, encoding: 'utf8' }).stdout.slice(0, 64)
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ zipUrl: 'https://forge.example.invalid/m.zip', zipSha256: sum }) })
+    const dests = []
+    const installed = []
+    let second
+    const secondEnds = new Promise(r => { second = r })
+    const cli = {
+      getBasePath: async () => base,
+      downloadFile: async (url, dest) => {
+        dests.push(dest)
+        if (dests.length > 1) return secondEnds
+        put(dest, good)
+      },
+      installModule: async (zip) => {
+        put(dests[1], 'bytes of the other download\n')
+        installed.push(get(zip))
+        return true
+      },
+    }
+    const { UpdateManager } = await load('update.ts')
+    const manager = new UpdateManager(cli, {})
+    const runs = [manager.update('stable'), manager.update('stable')]
+    expect('first update', await Promise.race(runs), true)
+    second()
+    await runs[1].catch(() => {})
+    expect('downloads', dests.length, 2)
+    expect('installed', installed, [good])
+    expect('zips left of the refused download', existsSync(dev(dests[1])), false)
   },
   // Help lists every Set Keybox entry, including Repo, which only opens an external site in the browser
   async 'help-keybox-repo'() {
@@ -1313,6 +1349,26 @@ const CASES = {
     await new Cli().downloadFile('https://example.invalid/module.zip', '/data/adb/modules/TA_utl/common/tmp/module.zip')
     expect('downloaders run', calls.map(c => c[0]), ['curl', 'busybox'])
     expect('PATH entries under /data/data', calls.flatMap(c => c[1].split(':')).filter(d => d.startsWith('/data/data/')), [])
+  },
+  // some managers report a failed command as 'error' and then 'exit': still one wget, as two would write one file
+  async 'download-one-fallback'() {
+    const { Cli } = await load('cli.ts')
+    put('/data/adb/modules/TA_utl/common/manager.sh', 'MANAGER=KSU\n')
+    for (const order of [['error', 'exit'], ['exit', 'error'], ['error'], ['exit']]) {
+      const calls = []
+      globalThis.__taSpawn = (command) => {
+        calls.push(command)
+        const handlers = {}
+        const proc = { stdout: { on() {} }, on: (ev, f) => { handlers[ev] = f; return proc } }
+        setTimeout(() => {
+          if (command !== 'curl') return handlers.exit?.(0)
+          for (const ev of order) handlers[ev]?.(ev === 'exit' ? 60 : new Error('failed'))
+        }, 0)
+        return proc
+      }
+      await new Cli().downloadFile('https://example.invalid/module.zip', '/data/adb/modules/TA_utl/common/tmp/module.zip')
+      expect(`downloaders run when curl fails with ${order.join(', ')}`, calls, ['curl', 'busybox'])
+    }
   },
 }
 

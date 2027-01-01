@@ -701,6 +701,8 @@ if have node; then
     wn app-label-escape "app_list.ts: a hostile app label and package name are shown as text in the card, not as markup"
     wn guide-local "dialog/i18n.ts: the translation guide is read from the bundled ./locales/GUIDE.md, a read failure says so"
     wn update-integrity "dialog/update.ts: a zip whose sha256 differs from update.json is not installed and the snackbar names the integrity failure"
+    wn update-own-file "update.ts: the zip that was checked is the one installed, a second download at the same time writes another file"
+    wn download-one-fallback "cli.ts downloadFile: a failed curl starts one wget, also when the manager reports error and exit"
     wn help-keybox-repo "dialog/help.ts: Help explains the keybox Repo entry (external site, save to Download, then Local)"
     wn local-not-keybox "keybox.ts setLocalKey: a picked file that is not XML or not a keybox says so and leaves keybox.xml; a keybox file is set"
     wn deselect-feedback "app_list.ts deselectUnnecessary: offline it uses the shipped more-exclude.json; the snackbar gives the number of apps deselected and says when the online list was unavailable"
@@ -730,14 +732,14 @@ check "config_legacy.ts writes or deletes security_patch.txt only when the defau
     grep -qF "this.#readPolicy = this.patchState(data)" "$1" &&
     grep -A1 "const policyNow = this.patchState(data)" "$1" | grep -qF "if (this.patchFile && policyNow !== this.#readPolicy) {" &&
     grep -qF "this.#readPolicy = policyNow" "$1"' sh "$LEG"
-# a failed module download leaves no partial module.zip behind
-check "update.ts deletes the partial module.zip when the download throws" \
-    sh -c 'grep -A2 "await this.#downloadFile(url, \`\${tmpDir}/module.zip\`).catch(async (error) => {" "$1" | grep -qF "await file.delete(\`\${tmpDir}/module.zip\`).catch(() => {})"' sh "$SRC/update.ts"
+# a failed module download leaves no partial zip behind
+check "update.ts deletes the partial zip when the download throws" \
+    sh -c 'grep -A2 "await this.#downloadFile(url, zip).catch(async (error) => {" "$1" | grep -qF "await file.delete(zip).catch(() => {})"' sh "$SRC/update.ts"
 # WebUI updater installs a module zip only when its sha256 equals update.json's zipSha256
 UT="$SRC/update.ts"
 check "update.ts passes update.json zipSha256 to the installer" grep -qF 'return this.#downloadAndInstall(data.zipUrl, data.zipSha256)' "$UT"
 check "update.ts requires a 64-hex zipSha256 before downloading" grep -qF "if (!/^[0-9a-f]{64}\$/.test(expected)) throw new UpdateIntegrityError('update.json has no valid zipSha256')" "$UT"
-check "update.ts hashes the fixed module.zip path and refuses a mismatch before installModule" sh -c '
+check "update.ts hashes the downloaded zip and refuses a mismatch before installModule" sh -c '
     h=$(grep -n "exec(\`sha256sum '"'"'\${zip}'"'"'\`)" "$1" | cut -d: -f1 | head -n1)
     m=$(grep -n "throw new UpdateIntegrityError('"'"'module.zip sha256 mismatch'"'"')" "$1" | cut -d: -f1 | head -n1)
     i=$(grep -n "await this.#cli.installModule(zip)" "$1" | cut -d: -f1 | head -n1)

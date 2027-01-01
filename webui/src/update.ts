@@ -201,11 +201,12 @@ export class UpdateManager {
     if (!/^[0-9a-f]{64}$/.test(expected)) throw new UpdateIntegrityError('update.json has no valid zipSha256')
     const basePath = await this.#cli.getBasePath()
     const tmpDir = `${basePath}/common/tmp`
-    const zip = `${tmpDir}/module.zip`
+    // a name of its own: another download (Install tapped again, a page closed before) cannot change the checked zip
+    const zip = `${tmpDir}/module-${Date.now()}-${Math.random().toString(36).slice(2)}.zip`
 
     await file.createDirectory(tmpDir)
-    await this.#downloadFile(url, `${tmpDir}/module.zip`).catch(async (error) => {
-      await file.delete(`${tmpDir}/module.zip`).catch(() => {})
+    await this.#downloadFile(url, zip).catch(async (error) => {
+      await file.delete(zip).catch(() => {})
       throw error
     })
     const hash = await exec(`sha256sum '${zip}'`)
