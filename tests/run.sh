@@ -456,6 +456,12 @@ check "lite script: target.txt = user apps minus excludes plus additions" \
 check "lite script: no temp file left" [ ! -e "$TT.tmp" ]
 (export PATH="$LB:$PATH" PM_EMPTY=1; run_t 20 sh "$W/lite.sh") > "$W/lite.out" 2>&1
 check "lite script: no user apps -> additions only, no blank line" [ "$(grep -c '^$' "$TT")" = 0 -a "$(wc -l < "$TT")" -eq 6 ]
+# a package name is no pattern: an app named com.google.androidxgms must not stand for com.google.android.gms
+printf '#!/bin/sh\n[ "$1" = -c ] && shift\necho package:com.google.androidxgms\n' > "$W/litesu"; chmod +x "$W/litesu"
+mkdir -p "$W/litebin2"; mv "$W/litesu" "$W/litebin2/su"
+(export PATH="$W/litebin2:$LB:$PATH"; run_t 20 sh "$W/lite.sh") > "$W/lite.out" 2>&1
+check "lite script: an app whose name only matches an addition as a pattern does not keep it out" \
+    sh -c 'grep -qxF com.google.androidxgms "$1" && grep -qxF com.google.android.gms "$1"' sh "$TT"
 rm -rf "$FAKE/data/adb/tricky_store"
 (export PATH="$LB:$PATH"; run_t 20 sh "$W/lite.sh") > "$W/lite.out" 2>&1
 r=$?

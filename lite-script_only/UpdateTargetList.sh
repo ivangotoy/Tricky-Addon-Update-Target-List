@@ -48,7 +48,7 @@ printf '%s' "$PACKAGES" | awk -F: '{print $2}' | grep -Ev "$EXCLUDE" > /data/adb
 
 # Add additional apps to the target file if they are not already present
 for app in $ADDITION; do
-    if ! grep -qx "$app" /data/adb/tricky_store/target.txt.tmp; then
+    if ! grep -qxF -- "$app" /data/adb/tricky_store/target.txt.tmp; then
         echo "$app" >> /data/adb/tricky_store/target.txt.tmp
     fi
 done
