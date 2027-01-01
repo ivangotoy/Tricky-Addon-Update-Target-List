@@ -395,8 +395,6 @@ check "action.sh Magisk, tricky_store disabled next to OhMyKeymint: WebUI opened
 # downloads fail on HTTP errors and are bounded in time
 check "get_extra.sh has no download entry (nothing called it; its wget fallback skipped certificate checks)" \
     sh -c '! grep -qF -e --download -e no-check-certificate "$1"' sh "$ROOT/module/common/get_extra.sh"
-check "cli.ts downloadFile: curl -f with --max-time 300, wget fallback with -T" \
-    sh -c 'grep -qF "spawn('"'"'curl'"'"', ['"'"'-f'"'"', '"'"'--connect-timeout'"'"', '"'"'10'"'"', '"'"'--max-time'"'"', '"'"'300'"'"', '"'"'-L'"'"', '"'"'-s'"'"', '"'"'-o'"'"', destPath, url]" "$1" && grep -qF "['"'"'wget'"'"', '"'"'-T'"'"', '"'"'10'"'"'" "$1"' sh "$ROOT/webui/src/cli.ts"
 
 # action.sh (Magisk): without a WebUI app it opens the releases page, never pm-installs a downloaded APK
 AB="$W/actbin"; mkdir -p "$AB"
@@ -703,6 +701,7 @@ if have node; then
     wn update-integrity "dialog/update.ts: a zip whose sha256 differs from update.json is not installed and the snackbar names the integrity failure"
     wn update-own-file "update.ts: the zip that was checked is the one installed, a second download at the same time writes another file"
     wn download-one-fallback "cli.ts downloadFile: a failed curl starts one wget, also when the manager reports error and exit"
+    wn download-limits "cli.ts downloadFile: curl and the wget fallback are bounded in size and in total time"
     wn help-keybox-repo "dialog/help.ts: Help explains the keybox Repo entry (external site, save to Download, then Local)"
     wn local-not-keybox "keybox.ts setLocalKey: a picked file that is not XML or not a keybox says so and leaves keybox.xml; a keybox file is set"
     wn deselect-feedback "app_list.ts deselectUnnecessary: offline it uses the shipped more-exclude.json; the snackbar gives the number of apps deselected and says when the online list was unavailable"

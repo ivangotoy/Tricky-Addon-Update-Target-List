@@ -11,6 +11,10 @@ const assertSpawnArgs = (args: string[]) => {
   if (bad !== undefined) throw new Error(`unsafe spawn argument: ${bad}`)
 }
 
+// a server that never stops sending cannot fill /data: no file over 64 MiB (512-byte blocks in mksh and busybox ash).
+// The managers run each spawn in a shell of its own, so the limit ends with the download
+const SIZE_LIMIT = 'ulimit -f 131072 &&'
+
 export class Cli {
   static #basePathPromise: Promise<string> | null = null
   static #managerPromise: Promise<string> | null = null
@@ -110,7 +114,7 @@ export class Cli {
     const managerPath = await this.getManagerPath()
     return new Promise((resolve, reject) => {
       const tryCurl = () => {
-        const curl = spawn('curl', ['-f', '--connect-timeout', '10', '--max-time', '300', '-L', '-s', '-o', destPath, url],
+        const curl = spawn(`${SIZE_LIMIT} curl`, ['-f', '--connect-timeout', '10', '--max-time', '300', '-L', '-s', '-o', destPath, url],
           { env: { PATH: `$PATH:${managerPath}` }})
         curl.on('exit', (code) => {
           if (code === 0) resolve()
@@ -123,7 +127,7 @@ export class Cli {
       const tryWget = () => {
         if (wgetStarted) return
         wgetStarted = true
-        const wget = spawn('busybox', ['wget', '-T', '10', '--no-check-certificate', '-qO', destPath, url],
+        const wget = spawn(`${SIZE_LIMIT} busybox`, ['timeout', '300', 'busybox', 'wget', '-T', '10', '--no-check-certificate', '-qO', destPath, url],
           { env: { PATH: `$PATH:${managerPath}` }})
         wget.on('exit', (code) => {
           if (code === 0) resolve()

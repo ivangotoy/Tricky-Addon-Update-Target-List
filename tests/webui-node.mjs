@@ -1340,10 +1340,10 @@ const CASES = {
     put('/data/adb/modules/TA_utl/common/manager.sh', 'MANAGER=KSU\n')
     const calls = []
     globalThis.__taSpawn = (command, args, options) => {
-      calls.push([command, options?.env?.PATH ?? ''])
+      calls.push([command.split(' ').at(-1), options?.env?.PATH ?? ''])
       const handlers = {}
       const proc = { stdout: { on() {} }, on: (ev, f) => { handlers[ev] = f; return proc } }
-      setTimeout(() => handlers.exit?.(command === 'curl' ? 1 : 0), 0)
+      setTimeout(() => handlers.exit?.(command.endsWith('curl') ? 1 : 0), 0)
       return proc
     }
     await new Cli().downloadFile('https://example.invalid/module.zip', '/data/adb/modules/TA_utl/common/tmp/module.zip')
@@ -1357,11 +1357,11 @@ const CASES = {
     for (const order of [['error', 'exit'], ['exit', 'error'], ['error'], ['exit']]) {
       const calls = []
       globalThis.__taSpawn = (command) => {
-        calls.push(command)
+        calls.push(command.split(' ').at(-1))
         const handlers = {}
         const proc = { stdout: { on() {} }, on: (ev, f) => { handlers[ev] = f; return proc } }
         setTimeout(() => {
-          if (command !== 'curl') return handlers.exit?.(0)
+          if (!command.endsWith('curl')) return handlers.exit?.(0)
           for (const ev of order) handlers[ev]?.(ev === 'exit' ? 60 : new Error('failed'))
         }, 0)
         return proc
@@ -1369,6 +1369,28 @@ const CASES = {
       await new Cli().downloadFile('https://example.invalid/module.zip', '/data/adb/modules/TA_utl/common/tmp/module.zip')
       expect(`downloaders run when curl fails with ${order.join(', ')}`, calls, ['curl', 'busybox'])
     }
+  },
+  // root downloads from a server that never stops sending: both downloaders have a limit of size and of the whole time.
+  // The line runs in sh as the managers join it; the stand-ins write down the file size limit they got and their arguments
+  async 'download-limits'() {
+    const { Cli } = await load('cli.ts')
+    put('/data/adb/modules/TA_utl/common/manager.sh', 'MANAGER=KSU\n')
+    const bin = join(root, 'bin')
+    mkdirSync(bin)
+    const log = join(root, 'log')
+    for (const [name, rc] of [['curl', 22], ['busybox', 0]]) {
+      writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $(ulimit -f) $*" >> '${log}'\nexit ${rc}\n`, { mode: 0o755 })
+    }
+    globalThis.__taSpawn = (command, args) => {
+      const r = spawnSync('sh', ['-c', `${command} ${args.join(' ')} `], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
+      const proc = { stdout: { on() {} }, on: (ev, f) => { if (ev === 'exit') setTimeout(() => f(r.status), 0); return proc } }
+      return proc
+    }
+    await new Cli().downloadFile('https://example.invalid/m.zip', '/x/m.zip')
+    expect('downloaders', readFileSync(log, 'utf8').trim().split('\n'), [
+      'curl 131072 -f --connect-timeout 10 --max-time 300 -L -s -o /x/m.zip https://example.invalid/m.zip',
+      'busybox 131072 timeout 300 busybox wget -T 10 --no-check-certificate -qO /x/m.zip https://example.invalid/m.zip',
+    ])
   },
 }
 
