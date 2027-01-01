@@ -4,7 +4,7 @@
 // Usage: node tests/webui-node.mjs <webui/src dir> <empty scratch dir> <case>   (exit 0 = case passed)
 import { registerHooks } from 'node:module'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -714,6 +714,24 @@ const CASES = {
     closed = false
     await new UpdateManager(cli, {}).update('stable').then(() => fail('accepted'), () => {})
     expect('zips after a refused update', readdirSync(dev(`${base}/common/tmp`)), [])
+  },
+  // a page closed during the install leaves its checked copy: the next update removes an old one, never one still in use
+  async 'update-old-copies'() {
+    const base = '/data/adb/modules/TA_utl'
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ zipUrl: 'https://forge.example.invalid/m.zip', zipSha256: '0'.repeat(64) }) })
+    for (const [name, minutes] of [['module-1-old.zip', 90], ['module-2-new.zip', 20], ['other.zip', 90]]) {
+      put(`${base}/common/tmp/${name}`, 'bytes\n')
+      const time = Date.now() / 1000 - minutes * 60
+      utimesSync(dev(`${base}/common/tmp/${name}`), time, time)
+    }
+    const cli = {
+      getBasePath: async () => base,
+      downloadFile: async (url, dest) => put(dest, 'bytes\n'),
+      installModule: async () => fail('installed'),
+    }
+    const { UpdateManager } = await load('update.ts')
+    await new UpdateManager(cli, {}).update('stable').then(() => fail('accepted'), () => {})
+    expect('left', readdirSync(dev(`${base}/common/tmp`)).sort(), ['module-2-new.zip', 'other.zip'])
   },
   // Help lists every Set Keybox entry, including Repo, which only opens an external site in the browser
   async 'help-keybox-repo'() {

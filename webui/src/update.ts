@@ -211,7 +211,8 @@ export class UpdateManager {
     })
     // another download (Install tapped again, a page closed before) may still write to module.zip: what is checked and
     // installed is a copy no other process knows (a rename would keep the file the other one has open)
-    const hash = await exec(`cp '${download}' '${zip}' && sha256sum '${zip}'`)
+    // a page closed during the install leaves its copy: old ones go first, a recent one may still be read by an install
+    const hash = await exec(`find '${tmpDir}' -name 'module-*.zip' -mmin +60 -delete; cp '${download}' '${zip}' && sha256sum '${zip}'`)
     const actual = hash.errno === 0 ? hash.stdout.toLowerCase().match(/[0-9a-f]{64}/)?.[0] : undefined
     if (actual !== expected) {
       await file.delete(zip).catch(() => {})

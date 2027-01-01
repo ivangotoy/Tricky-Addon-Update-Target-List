@@ -704,6 +704,7 @@ if have node; then
     wn update-integrity "dialog/update.ts: a zip whose sha256 differs from update.json is not installed and the snackbar names the integrity failure"
     wn update-own-file "update.ts: the zip that was checked is the one installed, whatever a second download writes at the same time"
     wn update-closed-pages "update.ts: zips of pages closed during a download do not pile up"
+    wn update-old-copies "update.ts: a checked copy left by a page closed during the install goes with a later update, a recent one stays"
     wn download-one-fallback "cli.ts downloadFile: a failed curl starts one wget, also when the manager reports error and exit"
     wn download-limits "cli.ts downloadFile: curl and the wget fallback are bounded in size and in total time"
     wn help-keybox-repo "dialog/help.ts: Help explains the keybox Repo entry (external site, save to Download, then Local)"
