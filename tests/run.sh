@@ -666,6 +666,8 @@ if have node; then
     wn tees-new-profile "TEESimulator: a new profile does not copy applyProperties/autoIncludeNewApps (F65)"
     wn legacy-blocks "config_legacy.ts: security_patch.txt [package] blocks kept on a default-policy save (F55)"
     wn legacy-untouched "config_legacy.ts: a target-list save leaves security_patch.txt as it was (F57)"
+    wn legacy-all "config_legacy.ts: one date for all three levels is written as all=, and reads back the same"
+    wn inline-comments "config_legacy.ts: target.txt entry with a comment behind it is that app, a save keeps the comment above it"
     wn omk-grammar "config_ohmykeymint.ts: os_version 0-99 and real patch dates only, as OhMyKeymint loads them (F67)"
     wn omk-boot-hash "dialog/prop.ts: the boot hash goes into OhMyKeymint vb_hash only when that field accepts it"
     wn policy-button-style "dialog.scss styles the element PolicyEditor renders for a schema button and its variant (TEESimulator delete profile: error)"
@@ -712,14 +714,15 @@ fi
 # are parsed as the default policy, and the file is not deleted while blocks exist
 check "config_legacy.ts keeps security_patch.txt per-package blocks" sh -c '
     grep -qF "const [globalPart, packageBlocks] = splitPackageBlocks(spRaw)" "$1" &&
-    grep -qF "const policy = parseSecurityPatch(globalPart)" "$1" &&
+    grep -qF "const policy = parseLegacySecurityPatch(globalPart)" "$1" &&
     grep -qF "if (globalPart || this.#packageBlocks) {" "$1" &&
-    grep -qF "[globalPart, this.#packageBlocks].filter(Boolean).join(" "$1"' sh "$LEG"
+    grep -qF "return [globalPart, this.#packageBlocks].filter(Boolean).join(" "$1"' sh "$LEG"
 check "config_legacy.ts patch fields allow 14 characters (device_default, YYYY-MM-DD)" [ "$(grep -c 'maxlength: 14,' "$LEG")" = 3 -a "$(grep -c 'maxlength: [68],' "$LEG")" = 0 ]
 # a target-list save that did not change the default policy leaves security_patch.txt alone ("no" values and comments kept)
 check "config_legacy.ts writes or deletes security_patch.txt only when the default policy changed since read()" sh -c '
-    grep -qF "this.#readPolicy = JSON.stringify(data.default_policy ?? null)" "$1" &&
-    grep -A1 "const policyNow = JSON.stringify(data.default_policy ?? null)" "$1" | grep -qF "if (this.patchFile && policyNow !== this.#readPolicy) {" &&
+    grep -A1 "protected patchState(data: ConfigData): string {" "$1" | grep -qF "return JSON.stringify(data.default_policy ?? null)" &&
+    grep -qF "this.#readPolicy = this.patchState(data)" "$1" &&
+    grep -A1 "const policyNow = this.patchState(data)" "$1" | grep -qF "if (this.patchFile && policyNow !== this.#readPolicy) {" &&
     grep -qF "this.#readPolicy = policyNow" "$1"' sh "$LEG"
 # a failed module download leaves no partial module.zip behind
 check "update.ts deletes the partial module.zip when the download throws" \

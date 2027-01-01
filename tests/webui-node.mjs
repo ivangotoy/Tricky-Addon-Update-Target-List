@@ -248,6 +248,42 @@ const CASES = {
     expect('target.txt', get('/data/adb/tricky_store/target.txt'), 'com.example.one\ncom.example.two\n')
   },
 
+  // the same date in all three fields becomes one all= line; system keeps only the month of a date without dashes
+  async 'legacy-all'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    put('/data/adb/tricky_store/target.txt', 'com.example.one\n')
+    const cases = [
+      [{ os_patch: '202605', vendor_patch: '20260505', boot_patch: '20260505' }, 'all=20260505\n'],
+      [{ os_patch: '2026-05-05', vendor_patch: '2026-05-05', boot_patch: '2026-05-05' }, 'all=2026-05-05\n'],
+      [{ os_patch: '202604', vendor_patch: '20260505', boot_patch: '20260505' }, 'system=202604\nboot=20260505\nvendor=20260505\n'],
+      [{ os_patch: 'prop', vendor_patch: 'prop', boot_patch: 'prop' }, 'system=prop\nboot=prop\nvendor=prop\n'],
+    ]
+    for (const [policy, want] of cases) {
+      put(SP, 'system=202601\n\n[com.example.one]\nboot=no\n')
+      const c = new ConfigLegacy()
+      await c.read()
+      c.set('default_policy', policy)
+      await c.write()
+      expect(`written for ${policy.os_patch}`, get(SP), `${want}\n[com.example.one]\nboot=no\n`)
+      await c.read()
+      const { os_patch, vendor_patch, boot_patch } = c.get('default_policy')
+      expect(`read back ${policy.os_patch}`, { os_patch, vendor_patch, boot_patch }, policy)
+    }
+  },
+
+  // `pkg # note` is the app pkg for the readers that cut the line at '#'; a save keeps the note, on the line above
+  async 'inline-comments'() {
+    const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
+    const path = '/data/adb/tricky_store/target.txt'
+    put(path, '# apps # mine\ncom.example.one # bank\n  com.example.two! #wallet\ncom.example.three\n')
+    const c = new ConfigLegacy()
+    await c.read()
+    expect('target', c.get('target'), ['com.example.one', 'com.example.two!', 'com.example.three'])
+    expect('mode', c.get('com.example.two'), { app_mode: 'mode_certificate_generating' })
+    await c.write()
+    expect('target.txt', get(path), '# apps # mine\n# bank\ncom.example.one\n#wallet\ncom.example.two!\ncom.example.three\n')
+  },
+
   // F53/F56: legacy patch fields take the documented values and are long enough to type them
   async 'legacy-grammar'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
@@ -540,7 +576,6 @@ const CASES = {
     expect('edited profile', [profiles.p1.model, profiles.p2.model], ['Changed', 'Two'])
   },
 
-  // F41: select-from-denylist skips a package already targeted with a mode suffix
   // app labels and package names are chosen by whoever ships the app: a card shows them as text, never as markup
   async 'app-label-escape'() {
     const label = '<img src=x onerror="alert(1)">&"\''
@@ -1063,6 +1098,8 @@ const CASES = {
     expect('first and last target unticked', await save((c) => c.set('target', ['com.example.two'])), '# my apps\ncom.example.two\n# games\n# tail\n')
     expect('every target unticked', await save((c) => c.set('target', [])), '# my apps\n# games\n# tail\n')
   },
+
+  // F41: select-from-denylist skips a package already targeted with a mode suffix
   async 'denylist-suffix'() {
     const { ConfigLegacy } = await load('conifg/official/config_legacy.ts')
     const { AppList } = await load('app_list/app_list.ts')
@@ -1179,9 +1216,7 @@ const CASES = {
     globalThis.window = { addEventListener() {}, setInterval: () => 0, clearInterval() {} }
     const redirected = []
     const cli = { linkRedirect: async (url) => { redirected.push(url) } }
-    const history = { push() {}, consume() {} }
-    const repo = new KeyboxRepo(cli, history, { show() {} })
-    if (typeof repo.appendTo === 'function') repo.appendTo({ appendChild() {} })
+    const repo = new KeyboxRepo(cli)
     repo.show()
     expect('iframes created', created.filter(t => t === 'iframe').length, 0)
     expect('opened in the browser', redirected, [`${KEYBOX_REPO_URL}/en`])
