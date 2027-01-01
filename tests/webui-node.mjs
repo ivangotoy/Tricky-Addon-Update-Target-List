@@ -4,7 +4,7 @@
 // Usage: node tests/webui-node.mjs <webui/src dir> <empty scratch dir> <case>   (exit 0 = case passed)
 import { registerHooks } from 'node:module'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -657,7 +657,7 @@ const CASES = {
     expect('installModule calls', installed, 0)
     expect('last snackbar', shown.at(-1), ['prompt_update_integrity_fail', false])
     expect('downloads', zips.length, 1)
-    expect('mismatching zip left behind', existsSync(dev(zips[0])), false)
+    expect('zips left behind', readdirSync(dev(`${base}/common/tmp`)), [])
     const xml = readFileSync(join(srcDir, '../public/locales/strings/en.xml'), 'utf8')
     expect('en.xml defines prompt_update_integrity_fail', xml.includes('<string name="prompt_update_integrity_fail">'), true)
   },
@@ -693,7 +693,27 @@ const CASES = {
     await runs[1].catch(() => {})
     expect('downloads', dests.length, 2)
     expect('installed', installed, [good])
-    expect('zips left of the refused download', existsSync(dev(dests[1])), false)
+  },
+  // a page closed during a download leaves its zip: the next one takes its place, they do not pile up, and a failed one removes it
+  async 'update-closed-pages'() {
+    const base = '/data/adb/modules/TA_utl'
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ zipUrl: 'https://forge.example.invalid/m.zip', zipSha256: '0'.repeat(64) }) })
+    let closed = true
+    const cli = {
+      getBasePath: async () => base,
+      downloadFile: async (url, dest) => {
+        put(dest, 'bytes\n')
+        return closed ? new Promise(() => {}) : undefined
+      },
+      installModule: async () => fail('installed'),
+    }
+    const { UpdateManager } = await load('update.ts')
+    for (let i = 0; i < 3; i++) new UpdateManager(cli, {}).update('stable').catch(() => {})
+    await new Promise(r => setTimeout(r, 200))
+    expect('zips of three closed pages', readdirSync(dev(`${base}/common/tmp`)).length, 1)
+    closed = false
+    await new UpdateManager(cli, {}).update('stable').then(() => fail('accepted'), () => {})
+    expect('zips after a refused update', readdirSync(dev(`${base}/common/tmp`)), [])
   },
   // Help lists every Set Keybox entry, including Repo, which only opens an external site in the browser
   async 'help-keybox-repo'() {

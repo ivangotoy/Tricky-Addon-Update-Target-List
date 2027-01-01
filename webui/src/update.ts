@@ -201,18 +201,21 @@ export class UpdateManager {
     if (!/^[0-9a-f]{64}$/.test(expected)) throw new UpdateIntegrityError('update.json has no valid zipSha256')
     const basePath = await this.#cli.getBasePath()
     const tmpDir = `${basePath}/common/tmp`
-    // a name of its own: another download (Install tapped again, a page closed before) cannot change the checked zip
+    const download = `${tmpDir}/module.zip`
     const zip = `${tmpDir}/module-${Date.now()}-${Math.random().toString(36).slice(2)}.zip`
 
     await file.createDirectory(tmpDir)
-    await this.#downloadFile(url, zip).catch(async (error) => {
-      await file.delete(zip).catch(() => {})
+    await this.#downloadFile(url, download).catch(async (error) => {
+      await file.delete(download).catch(() => {})
       throw error
     })
-    const hash = await exec(`sha256sum '${zip}'`)
+    // another download (Install tapped again, a page closed before) may still write to module.zip: what is checked and
+    // installed is a copy no other process knows (a rename would keep the file the other one has open)
+    const hash = await exec(`cp '${download}' '${zip}' && sha256sum '${zip}'`)
     const actual = hash.errno === 0 ? hash.stdout.toLowerCase().match(/[0-9a-f]{64}/)?.[0] : undefined
     if (actual !== expected) {
       await file.delete(zip).catch(() => {})
+      await file.delete(download).catch(() => {})
       if (!actual) throw new Error('module.zip sha256 could not be computed')
       throw new UpdateIntegrityError('module.zip sha256 mismatch')
     }

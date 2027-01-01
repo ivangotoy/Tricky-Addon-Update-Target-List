@@ -395,6 +395,9 @@ check "action.sh Magisk, tricky_store disabled next to OhMyKeymint: WebUI opened
 # downloads fail on HTTP errors and are bounded in time
 check "get_extra.sh has no download entry (nothing called it; its wget fallback skipped certificate checks)" \
     sh -c '! grep -qF -e --download -e no-check-certificate "$1"' sh "$ROOT/module/common/get_extra.sh"
+# the case download-limits runs the lines; this one also holds where node cannot load TypeScript (the release job)
+check "cli.ts downloadFile: curl and the wget fallback have their limits of time and size" \
+    sh -c 'grep "spawn(.\${SIZE_LIMIT} curl" "$1" | grep -qF -e "--max-time'"'"', '"'"'300'"'"'," && grep -qF "spawn(\`\${SIZE_LIMIT} busybox\`, ['"'"'timeout'"'"', '"'"'300'"'"', '"'"'busybox'"'"', '"'"'wget'"'"'," "$1" && grep -qF "SIZE_LIMIT = '"'"'ulimit -f 131072 &&'"'"'" "$1"' sh "$ROOT/webui/src/cli.ts"
 
 # action.sh (Magisk): without a WebUI app it opens the releases page, never pm-installs a downloaded APK
 AB="$W/actbin"; mkdir -p "$AB"
@@ -699,7 +702,8 @@ if have node; then
     wn app-label-escape "app_list.ts: a hostile app label and package name are shown as text in the card, not as markup"
     wn guide-local "dialog/i18n.ts: the translation guide is read from the bundled ./locales/GUIDE.md, a read failure says so"
     wn update-integrity "dialog/update.ts: a zip whose sha256 differs from update.json is not installed and the snackbar names the integrity failure"
-    wn update-own-file "update.ts: the zip that was checked is the one installed, a second download at the same time writes another file"
+    wn update-own-file "update.ts: the zip that was checked is the one installed, whatever a second download writes at the same time"
+    wn update-closed-pages "update.ts: zips of pages closed during a download do not pile up"
     wn download-one-fallback "cli.ts downloadFile: a failed curl starts one wget, also when the manager reports error and exit"
     wn download-limits "cli.ts downloadFile: curl and the wget fallback are bounded in size and in total time"
     wn help-keybox-repo "dialog/help.ts: Help explains the keybox Repo entry (external site, save to Download, then Local)"
@@ -733,13 +737,13 @@ check "config_legacy.ts writes or deletes security_patch.txt only when the defau
     grep -qF "this.#readPolicy = policyNow" "$1"' sh "$LEG"
 # a failed module download leaves no partial zip behind
 check "update.ts deletes the partial zip when the download throws" \
-    sh -c 'grep -A2 "await this.#downloadFile(url, zip).catch(async (error) => {" "$1" | grep -qF "await file.delete(zip).catch(() => {})"' sh "$SRC/update.ts"
+    sh -c 'grep -A2 "await this.#downloadFile(url, download).catch(async (error) => {" "$1" | grep -qF "await file.delete(download).catch(() => {})"' sh "$SRC/update.ts"
 # WebUI updater installs a module zip only when its sha256 equals update.json's zipSha256
 UT="$SRC/update.ts"
 check "update.ts passes update.json zipSha256 to the installer" grep -qF 'return this.#downloadAndInstall(data.zipUrl, data.zipSha256)' "$UT"
 check "update.ts requires a 64-hex zipSha256 before downloading" grep -qF "if (!/^[0-9a-f]{64}\$/.test(expected)) throw new UpdateIntegrityError('update.json has no valid zipSha256')" "$UT"
-check "update.ts hashes the downloaded zip and refuses a mismatch before installModule" sh -c '
-    h=$(grep -n "exec(\`sha256sum '"'"'\${zip}'"'"'\`)" "$1" | cut -d: -f1 | head -n1)
+check "update.ts hashes its own copy of the zip and refuses a mismatch before installModule" sh -c '
+    h=$(grep -n "cp '"'"'\${download}'"'"' '"'"'\${zip}'"'"' && sha256sum '"'"'\${zip}'"'"'\`)" "$1" | cut -d: -f1 | head -n1)
     m=$(grep -n "throw new UpdateIntegrityError('"'"'module.zip sha256 mismatch'"'"')" "$1" | cut -d: -f1 | head -n1)
     i=$(grep -n "await this.#cli.installModule(zip)" "$1" | cut -d: -f1 | head -n1)
     [ -n "$h" ] && [ -n "$m" ] && [ -n "$i" ] && [ "$h" -lt "$m" ] && [ "$m" -lt "$i" ]' sh "$UT"
