@@ -797,7 +797,7 @@ fi
 
 # build step (module-ci.sh build): whatever the build user started is killed after the build,
 # failed or not. setpriv and chown are stubs: the stub records a kill and never runs it (here the
-# test user may well be the build uid, and `kill -9 -1` would end this session).
+# test user may well be the build uid, and `kill -9 -- -1` would end this session).
 if ! command -v bash >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
     sk "module-ci.sh build step (bash/git missing)"
 else
@@ -835,7 +835,7 @@ EOF
         elif [ "$1" = hardlink ]; then _want=1; [ "$(cat "$BW/outside")" = keep ] && grep -q "is not a regular file" "$_b/out.log" && _res=refused || _res=missing
         else _want=1; grep -q "stub build failed" "$_b/out.log" && _res=stub-failure || _res=missing; fi
         if [ "$([ "$_rc" = 0 ] && echo 0 || echo 1)" = "$_want" ] && [ "$_res" != missing ] \
-            && ! grep -q "unbound variable" "$_b/out.log" && grep -q 'kill-requested .*--reuid=1000 .*kill -9 -1' "$_b/setpriv.log"; then
+            && ! grep -q "unbound variable" "$_b/out.log" && grep -q 'kill-requested .*--reuid=1000 .*kill -9 -- -1' "$_b/setpriv.log"; then
             ok "module-ci.sh build step $1: exit as expected, build user's processes killed"
         else
             ko "module-ci.sh build step $1 (rc=$_rc, $_res, kills: $(grep -c kill-requested "$_b/setpriv.log")): $(tail -n 2 "$_b/out.log" | tr '\n' ' ')"
