@@ -1,3 +1,18 @@
+### v5.0-beta.4-ci20
+
+- update: an old checked copy of the zip is removed by the next update
+- update: zips of closed pages do not pile up
+- update: root downloads have a limit of size, the wget fallback one of time
+- update: the zip that is installed is the one whose sha256 was checked
+- tests: the build step stops when the folder of the command files was exchanged
+- lite script: an app's package name cannot keep a default package out of target.txt
+- release: the build user cannot write into the release step or read the job token
+- README and help: TrickyStore OSS, default policy values depend on the installed module
+- release: redo the update.json commit when main moved before its push
+- feat: merge security patch if the parsed date is the same
+- feat: support TrickyStore OSS
+- The release job really ends what the build left running
+
 ### v5.0-beta.4-ci19
 
 - webui: vite 8.3.7 (CVE-2026-140097, GHSA-p4f5-76q4-ffq7)
