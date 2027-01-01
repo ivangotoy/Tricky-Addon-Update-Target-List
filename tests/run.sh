@@ -807,7 +807,15 @@ else
     BW="$(mktemp -d "$W/case.XXXXXX")"; mkdir -p "$BW/bin"
     cat > "$BW/bin/setpriv" <<'EOF'
 #!/bin/sh
-case " $* " in *" kill "*) echo "kill-requested $*" >> "$SETPRIV_LOG"; exit 0 ;; esac
+# the kill gets PATH only: the log it writes to is the one "current" beside this stub names
+_d=$(dirname "$0"); _log=$(cat "$_d/current")
+case " $* " in *" kill "*)
+    echo "kill-requested $*" >> "$_log"
+    env > "$_log.env"
+    # a kill that fails: its exit status is in kill.rc
+    [ ! -f "$_d/kill.rc" ] || exit "$(cat "$_d/kill.rc")"
+    exit 0 ;;
+esac
 while [ $# -gt 0 ]; do case "$1" in --*) shift ;; *) break ;; esac; done
 exec "$@"
 EOF
@@ -828,12 +836,12 @@ EOF
             printf 'build() { echo "stub build failed" >&2; return 1; }\n' > "$_b/.forgejo/module-ci.conf"
         fi
         (cd "$_b" && git init -q && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -qm t) > /dev/null 2>&1
-        : > "$_b/setpriv.log"
+        : > "$_b/setpriv.log"; echo "$_b/setpriv.log" > "$BW/bin/current"
         if [ "$(PATH="$BW/bin:$PATH" command -v setpriv)" != "$BW/bin/setpriv" ]; then
             ko "build step $1: setpriv stub not first on PATH, not run"; return
         fi
         _rc=0
-        (cd "$_b" && env PATH="$BW/bin:$PATH" SETPRIV_LOG="$_b/setpriv.log" SERVER_URL=https://forge.invalid \
+        (cd "$_b" && env PATH="$BW/bin:$PATH" SERVER_URL=https://forge.invalid \
             REPOSITORY=owner/repo BASE_SHA="$(git rev-parse HEAD)" bash .forgejo/module-ci.sh build "$_b") > "$_b/out.log" 2>&1 || _rc=$?
         if [ "$1" = ok ]; then _want=0; [ -f "$_b/.ci-out/module.zip" ] && _res=zip || _res=missing
         elif [ "$1" = hardlink ]; then _want=1; [ "$(cat "$BW/outside")" = keep ] && grep -q "is not a regular file" "$_b/out.log" && _res=refused || _res=missing
@@ -848,6 +856,56 @@ EOF
     build_step ok
     build_step failed
     build_step hardlink
+    # The runner gives the next step, which has the release token, what its command files hold: they are closed to
+    # the build user while his code runs, and a changed one stops the step. cmd_step <name> <body of build()>
+    # [VAR=value ...]: a build step with the files as forgejo-runner makes them (act/runner/step.go: mode 0666 in
+    # one folder, GITHUB_* and FORGEJO_* name the same) -> $_rc, $_b/out.log
+    ACT="$BW/act"
+    cmd_files() {
+        rm -rf "$ACT"; mkdir -p "$ACT"; chmod 755 "$ACT"
+        for _p in envs.txt pathcmd.txt outputcmd.txt statecmd.txt SUMMARY.md; do : > "$ACT/$_p"; chmod 666 "$ACT/$_p"; done
+    }
+    cmd_step() {
+        _b="$BW/$1"; mkdir -p "$_b/.forgejo"
+        cp "$ROOT/.forgejo/module-ci.sh" "$_b/.forgejo/"
+        printf 'build() { echo zip > "$OUT/module.zip"; %s; }\n' "$2" > "$_b/.forgejo/module-ci.conf"
+        shift 2
+        (cd "$_b" && git init -q && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -qm t) > /dev/null 2>&1
+        : > "$_b/setpriv.log"; echo "$_b/setpriv.log" > "$BW/bin/current"
+        _rc=0
+        (cd "$_b" && env PATH="$BW/bin:$PATH" GITHUB_ACTIONS=true FORGEJO_ACTIONS=true FORGEJO_TOKEN=zz-fixture GITHUB_TOKEN=zz-fixture \
+            GITHUB_ENV="$ACT/envs.txt" FORGEJO_ENV="$ACT/envs.txt" GITHUB_PATH="$ACT/pathcmd.txt" FORGEJO_PATH="$ACT/pathcmd.txt" \
+            GITHUB_OUTPUT="$ACT/outputcmd.txt" FORGEJO_OUTPUT="$ACT/outputcmd.txt" GITHUB_STATE="$ACT/statecmd.txt" \
+            FORGEJO_STATE="$ACT/statecmd.txt" GITHUB_STEP_SUMMARY="$ACT/SUMMARY.md" FORGEJO_STEP_SUMMARY="$ACT/SUMMARY.md" \
+            SERVER_URL=https://forge.invalid REPOSITORY=owner/repo BASE_SHA="$(git rev-parse HEAD)" "$@" \
+            bash .forgejo/module-ci.sh build "$_b") > "$_b/out.log" 2>&1 || _rc=$?
+    }
+    # refused <message>: the step ended with it; refused_early <message>: before any code of the build user ran
+    refused() { [ "$_rc" != 0 ] && grep -q "^ERROR: .*$1" "$_b/out.log"; }
+    refused_early() { refused "$1" && [ ! -s "$_b/setpriv.log" ] && [ ! -e "$_b/.ci-out/module.zip" ]; }
+    cmd_files
+    cmd_step cmd-files "stat -c %a $ACT/* > \"\$OUT/modes\""
+    check "build step: the runner's five command files are closed to the build user while his code runs" \
+        sh -c '[ "$1" = 0 ] && [ "$(grep -cx 600 "$2")" = 5 ] && [ "$(wc -l < "$2")" -eq 5 ]' sh "$_rc" "$_b/.ci-out/modes"
+    check "build step: no job token in the environment of the kill, which the build user can read" \
+        sh -c 'grep -q "^PATH=" "$1" && ! grep -q -e zz-fixture -e TOKEN "$1"' sh "$_b/setpriv.log.env"
+    for _f in envs.txt pathcmd.txt outputcmd.txt statecmd.txt SUMMARY.md; do
+        cmd_files; cmd_step "cmd-line-$_f" "echo BASH_ENV=/evil >> $ACT/$_f"
+        check "build step: a line added to $_f stops the step" refused "command files were changed during the build"
+    done
+    cmd_files; cmd_step cmd-swap "cp -p $ACT/envs.txt $ACT/n; mv $ACT/n $ACT/envs.txt"
+    check "build step: an exchanged command file stops the step" refused "command files were changed during the build"
+    cmd_files; chmod 777 "$ACT"; cmd_step cmd-dir :
+    check "build step: command files in a folder others can write to stop the step early" refused_early "others can write in the folder"
+    cmd_files; mv "$ACT/envs.txt" "$ACT/real"; ln -s real "$ACT/envs.txt"; cmd_step cmd-link :
+    check "build step: a command file that is a link stops the step early" refused_early "is not a regular file of this user"
+    cmd_files; cmd_step cmd-none : GITHUB_ENV= GITHUB_PATH=
+    check "build step: a runner that names no command files stops the step early" refused_early "the runner names no GITHUB_ENV"
+    # a kill that failed, or that the build user's code ended first (137): his processes may still run
+    for _f in 1 126 137; do
+        cmd_files; echo "$_f" > "$BW/bin/kill.rc"; cmd_step "kill-rc-$_f" :; rm -f "$BW/bin/kill.rc"
+        check "build step: a kill that ended with $_f stops the step" refused "cannot end the processes of the build user (exit $_f)"
+    done
     # upstream_step <unmerged|merged>: the conf names a local upstream repo (nothing is fetched from
     # the network) whose main has a commit the dispatched commit lacks, or none. Unmerged upstream
     # commits stop the build before build() runs; nothing is merged, bundled or recorded as a source
@@ -864,9 +922,9 @@ EOF
         if [ "$1" = unmerged ]; then
             (cd "$_u" && printf 'up 2\n' > up && git -c user.name=t -c user.email=t@example.invalid commit -qam up2) > /dev/null 2>&1
         fi
-        : > "$_b/setpriv.log"
+        : > "$_b/setpriv.log"; echo "$_b/setpriv.log" > "$BW/bin/current"
         _base=$(git -C "$_b" rev-parse HEAD); _rc=0
-        (cd "$_b" && env PATH="$BW/bin:$PATH" SETPRIV_LOG="$_b/setpriv.log" SERVER_URL=https://forge.invalid \
+        (cd "$_b" && env PATH="$BW/bin:$PATH" SERVER_URL=https://forge.invalid \
             REPOSITORY=owner/repo BASE_SHA="$_base" bash .forgejo/module-ci.sh build "$_b") > "$_b/out.log" 2>&1 || _rc=$?
         _head=$(git -C "$_b" rev-parse HEAD)
         if [ "$1" = unmerged ] && [ "$_rc" != 0 ] && [ ! -e "$_b/.ci-out/build-ran" ] && [ "$_head" = "$_base" ] \
