@@ -312,7 +312,7 @@ if out:
     print(s)' "$prev"
 }
 # this release's changelog section after a blank line (the release body's versionCode line is the
-# one above it; the last versionCode is read from UPDATE_JSON_PATH, not from release bodies)
+# one above it)
 NOTES="$(notes)" || NOTES=""
 [ -z "$NOTES" ] || BODY="$BODY"$'\n\n'"$NOTES"
 REQ="$(python3 -I -c 'import json,sys;print(json.dumps({"tag_name":sys.argv[1],"target_commitish":"main","name":sys.argv[2],"body":sys.argv[3],"draft":True}))' "$TAG" "$ZIP_PREFIX $VERSION" "$BODY")"
@@ -336,28 +336,43 @@ for i in 1 2 3 4 5; do curl -fsSL --connect-timeout 30 --max-time 600 -o "$REL/a
 [ "$(sha "$REL/anon.zip")" = "$ZIP_SHA" ] || die "anonymous download of $ZIP_URL differs"
 log "published $TAG"
 
-# update.json (and the fork-owned module.prop) in main
-git_auth fetch -q origin main
-git checkout -q -B main FETCH_HEAD
-mkdir -p "$(dirname "$UPDATE_JSON_PATH")"
-python3 -I - "$UPDATE_JSON_PATH" "$VERSION" "$VC" "$ZIP_URL" "$CHANGELOG_URL" <<'PY'
+# update.json (and the fork-owned module.prop) in main. main can move between the fetch and the push
+# (a push to main while the release ran): the push is then refused, so fetch again and redo the
+# commit on the new tip, a bounded number of times
+pushed=0
+for attempt in 1 2 3 4 5; do
+    git_auth fetch -q origin main
+    # a push whose reply was lost may have landed all the same: then there is nothing to redo
+    if [ "$attempt" -gt 1 ] && git merge-base --is-ancestor HEAD FETCH_HEAD; then pushed=1; break; fi
+    # a newer release may have written its update.json meanwhile: the feed's versionCode only goes up
+    feed_vc="$(git show "FETCH_HEAD:$UPDATE_JSON_PATH" 2>/dev/null | jget versionCode 2>/dev/null || true)"
+    case "$feed_vc" in
+        ''|*[!0-9]*) ;;
+        *) [ "$feed_vc" -le "$VC" ] || die "main's $UPDATE_JSON_PATH already names versionCode $feed_vc, newer than $VC: left as it is" ;;
+    esac
+    git checkout -q -B main FETCH_HEAD
+    mkdir -p "$(dirname "$UPDATE_JSON_PATH")"
+    python3 -I - "$UPDATE_JSON_PATH" "$VERSION" "$VC" "$ZIP_URL" "$CHANGELOG_URL" <<'PY'
 import json, sys
 path, version, vc, zip_url, changelog = sys.argv[1:]
 with open(path, "w") as f:
     f.write(json.dumps({"version": version, "versionCode": int(vc), "zipUrl": zip_url, "changelog": changelog}, indent=2) + "\n")
 PY
-git add -- "$UPDATE_JSON_PATH"
-if declare -F release_files >/dev/null; then
-    RELEASE_FILES="" ZIP_SIZE="$(stat -c %s "$ZIP")"
-    release_files
-    for f in $RELEASE_FILES; do git add -- "$f"; done
-fi
-if [ -n "$SYNC_ROOT_PROP" ]; then
-    sed -i -E "s|^version=.*|version=$(sedq "$VERSION")|; s|^versionCode=.*|versionCode=$VC|; s|^updateJson=.*|updateJson=$(sedq "$UPDATE_URL")|" "$SYNC_ROOT_PROP"
-    git add -- "$SYNC_ROOT_PROP"
-fi
-git commit -q -m "update.json: $VERSION (versionCode $VC)"
-git_auth push -q origin HEAD:refs/heads/main || die "push of update.json failed"
+    git add -- "$UPDATE_JSON_PATH"
+    if declare -F release_files >/dev/null; then
+        RELEASE_FILES="" ZIP_SIZE="$(stat -c %s "$ZIP")"
+        release_files
+        for f in $RELEASE_FILES; do git add -- "$f"; done
+    fi
+    if [ -n "$SYNC_ROOT_PROP" ]; then
+        sed -i -E "s|^version=.*|version=$(sedq "$VERSION")|; s|^versionCode=.*|versionCode=$VC|; s|^updateJson=.*|updateJson=$(sedq "$UPDATE_URL")|" "$SYNC_ROOT_PROP"
+        git add -- "$SYNC_ROOT_PROP"
+    fi
+    git commit -q -m "update.json: $VERSION (versionCode $VC)"
+    if git_auth push -q origin HEAD:refs/heads/main; then pushed=1; break; fi
+    log "push of update.json refused (attempt $attempt): fetching main again"
+done
+[ "$pushed" = 1 ] || die "push of update.json failed"
 got=""
 for i in 1 2 3 4 5; do
     got="$(curl -fsS --connect-timeout 30 --max-time 600 "$UPDATE_URL" | jget versionCode || true)"

@@ -50,7 +50,7 @@ fi
 
 # ---------------------------------------------------------------- release patch
 # .forgejo/module-ci.conf build() replaces these update.ts strings and exits when one of them
-# does not occur exactly once (python str.count, newline included for the last two).
+# does not occur exactly once (python str.count, newline included for those marked 1).
 count_lit() { # literal eol(0/1) file -> occurrences
     awk -v s="$1" -v eol="$2" '{
         l = $0; off = 0
@@ -123,9 +123,9 @@ fi
 # both cut verbatim from the script by content, not line numbers)
 # plus its commit, in a scratch repo, with a made-up release and fixture zip.
 CI="$ROOT/.forgejo/module-ci.sh"
-sed -n '/^mkdir -p "\$(dirname "\$UPDATE_JSON_PATH")"$/,/^fi$/p' "$CI" > "$W/release-step.sh"
+sed -n '/^    mkdir -p "\$(dirname "\$UPDATE_JSON_PATH")"$/,/^    fi$/p' "$CI" > "$W/release-step.sh"
 check "module-ci.sh update.json step found (writes update.json, runs release_files, stages RELEASE_FILES)" \
-    sh -c 'grep -qF "\"zipUrl\": zip_url" "$1" && grep -qx "    release_files" "$1" && grep -qF "for f in \$RELEASE_FILES; do git add -- \"\$f\"; done" "$1" && tail -n1 "$1" | grep -qx fi' sh "$W/release-step.sh"
+    sh -c 'grep -qF "\"zipUrl\": zip_url" "$1" && grep -qx "        release_files" "$1" && grep -qF "for f in \$RELEASE_FILES; do git add -- \"\$f\"; done" "$1" && tail -n1 "$1" | grep -qx "    fi"' sh "$W/release-step.sh"
 if have bash && have python3 && have git; then
     RT="$W/release"; mkdir -p "$RT/repo"
     printf 'fixture zip bytes\n' > "$RT/Mod-v1.0-ci7.zip"
@@ -813,7 +813,8 @@ exec "$@"
 EOF
     printf '#!/bin/sh\nexit 0\n' > "$BW/bin/chown"
     chmod 755 "$BW/bin/setpriv" "$BW/bin/chown"
-    # build_step <ok|failed>: a work tree with this module-ci.sh and a conf whose build() passes or fails
+    # build_step <ok|hardlink|failed>: a work tree with this module-ci.sh and a conf whose build() passes, hard-links a file
+    # from outside into its output, or fails
     build_step() {
         _b="$BW/$1"; mkdir -p "$_b/.forgejo"
         cp "$ROOT/.forgejo/module-ci.sh" "$_b/.forgejo/"
@@ -990,6 +991,7 @@ else
     sk "release token environment (no bash)"
 fi
 
+if have bash; then
 # module-ci.sh prop_get under pipefail, cut from the script and run as it runs it: the first value of
 # a key with many lines (module.prop in the zip is build-user data), not a SIGPIPE exit (status 141,
 # no error line) from a reader that quits after line 1
@@ -997,7 +999,11 @@ PGD="$W/pipefail"; mkdir -p "$PGD"
 { printf 'id=x\nversion=v1-first\n'; awk 'BEGIN { for (i = 0; i < 40000; i++) print "version=v0-dup" }'; } > "$PGD/module.prop"
 pg_out=$(bash -c 'set -euo pipefail; eval "$(sed -n "/^prop_get() /p" "$1")"; v="$(prop_get version "$2")"; echo "v=$v"' _ "$CI" "$PGD/module.prop" 2>&1); pg_rc=$?
 check "release: prop_get of a key on 40000 lines under pipefail: the first value, no SIGPIPE exit" [ "$pg_rc:$pg_out" = "0:v=v1-first" ]
+else
+    sk "release prop_get under pipefail (no bash)"
+fi
 
+if have bash && have python3 && have git; then
 # module-ci.sh notes() and the body lines after it, cut from the script and run in a release clone
 # whose update.json names the last release 1.0-ci4: the changelog section headed "... after 1.0-ci4"
 # as written (backticks, $, quotes, a versionCode line) after a blank line, not the older section or
@@ -1019,6 +1025,19 @@ nt_none=$(nt_run)
 nt_none_want=$(printf 'Built by module-release #1.\nversionCode 6')
 check "release body: the changelog section after the last release, as written, after a blank line; not the older one or what follows ---" [ "$nt_got" = "$nt_want" ]
 check "release body: no changelog section after the last release: the body as it was" [ "$nt_none" = "$nt_none_want" ]
+else
+    sk "release body (needs bash, python3, git)"
+fi
+
+# the whole release mode against a local bare repository: main moves, the reply of the push is lost, or a
+# newer release wrote the feed
+if have bash && have python3 && have git && have unzip; then
+    for c in moved lost newer; do
+        out=$(TMPDIR="$W" sh "$ROOT/tests/release-update-push.sh" "$c" 2>&1) && ok "$out" || ko "$out"
+    done
+else
+    sk "release update.json push (needs bash, python3, git, unzip)"
+fi
 
 echo "passed $pass failed $fail skipped $skip"
 [ "$fail" = 0 ]
