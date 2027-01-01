@@ -15,6 +15,7 @@ Configure TrickyStore via KSU WebUI.
 Install any of the following:
 
 - [TrickyStore](https://github.com/5ec1cff/TrickyStore)
+- [TrickyStore OSS](https://github.com/beakthoven/TrickyStoreOSS)
 - [TEESimulator](https://github.com/JingMatrix/TEESimulator)
 - [OhMyKeymint](https://github.com/qwq233/OhMyKeymint)
 
