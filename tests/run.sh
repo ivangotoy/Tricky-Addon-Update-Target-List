@@ -901,6 +901,9 @@ EOF
     done
     cmd_files; cmd_step cmd-swap "cp -p $ACT/envs.txt $ACT/n; mv $ACT/n $ACT/envs.txt"
     check "build step: an exchanged command file stops the step" refused "command files were changed during the build"
+    # the folder above theirs is open to everybody (CopyTarStream in act/container/docker/run.go): theirs can be renamed
+    cmd_files; cmd_step cmd-folder "mv $ACT $ACT.old; cp -rp $ACT.old $ACT"; rm -rf "$ACT.old"
+    check "build step: an exchanged folder of the command files stops the step" refused "command files were changed during the build"
     cmd_files; chmod 777 "$ACT"; cmd_step cmd-dir :
     check "build step: command files in a folder others can write to stop the step early" refused_early "others can write in the folder"
     cmd_files; mv "$ACT/envs.txt" "$ACT/real"; ln -s real "$ACT/envs.txt"; cmd_step cmd-link :
